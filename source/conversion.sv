@@ -4,7 +4,6 @@ module conversion  (
     input logic [7:0] eight,
     output logic [15:0] sixteen
 );
-
 always_comb begin
     if (eight[6:3] == 4'd0) // zero case, ignore subnormal
         sixteen = {eight[7], 15'd0};
