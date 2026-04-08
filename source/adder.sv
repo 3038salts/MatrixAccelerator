@@ -4,7 +4,35 @@ module adder (
     input logic [15:0] partial_sum, preresult,
     output logic [15:0] next_result
 );
+    logic sign_diff, sign, keep;
+    logic [10:0] mantissa_sum, mantissa_pre, mantissa_big, mantissa_small, mask;
+    logic [4:0] exp_sum, exp_pre, diff;
+    logic [5:0] exp, exp_norm, exp_final;
+    logic [12:0] new_mantissa_b, new_mantissa_s;
+    logic [13:0] preanswer, normalized;
+    logic [3:0] shift;
+    logic [14:0] rounded, mantissa_final;
     always_comb begin
+        mantissa_sum = 11'b0; // remove latches begin
+        mantissa_pre = 11'b0;
+        exp_sum = 5'b0;
+        exp_pre = 5'b0;
+        sign = 1'b0;
+        diff = 5'b0;
+        mantissa_big = 11'b0;
+        mantissa_small = 11'b0;
+        new_mantissa_b = 13'b0;
+        exp = 6'b0;
+        new_mantissa_s = 13'b0;
+        mask = 11'b0;
+        keep = 1'b0;
+        preanswer = 14'b0;
+        normalized = 14'b0;
+        exp_norm = 6'b0;
+        shift = 4'b0;
+        rounded = 15'b0;
+        mantissa_final = 15'b0;
+        exp_final = 6'b0; // remove latches end
         sign_diff = partial_sum[15] ^ preresult[15]; // 1 bit
         if ((partial_sum[14:10] == 5'd31 && partial_sum[9:0] != 10'd0) || (preresult[14:10] == 5'd31 && preresult[9:0] != 10'd0)) // either NaN
             next_result = {1'b0, 5'd31, 10'd1}; // NaN result
@@ -41,7 +69,7 @@ module adder (
             preanswer = sign_diff ? new_mantissa_b - new_mantissa_s : new_mantissa_b + new_mantissa_s; // 14 bits
             if (~sign_diff) begin
                 normalized = preanswer[13] ? {1'b0, preanswer[13:2], |preanswer[1:0]} : preanswer ; // 14 bits
-                exp_norm = exp + preanswer[13];
+                exp_norm = exp + {5'b0, preanswer[13]};
             end
             else begin
                 casez (preanswer[12:0]) // find leading 1
@@ -63,9 +91,9 @@ module adder (
                 normalized = preanswer << shift;
                 exp_norm = exp - {2'b0, shift};
             end
-            rounded = {1'b0, normalized} + ((normalized[2] || normalized[0]) && normalized[1]); // rounding logic, 15 bits
+            rounded = {1'b0, normalized} + {14'b0, ((normalized[2] || normalized[0]) && normalized[1])}; // rounding logic, 15 bits
             mantissa_final = rounded >> rounded[14]; // in case
-            exp_final = exp_norm + rounded[14]; // in case
+            exp_final = exp_norm + {5'b0, rounded[14]}; // in case
             if (preanswer == 14'd0) // subtracted to 0
                 next_result = {sign, 15'd0};
             else if (sign_diff && {2'b0, shift} >= exp) // subtraction magnitude too small, goes to 0
