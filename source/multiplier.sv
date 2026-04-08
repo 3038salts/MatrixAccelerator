@@ -44,6 +44,5 @@ module multiplier (
             end
         end
     end
-
 endmodule
 

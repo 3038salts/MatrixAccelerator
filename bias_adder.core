@@ -7,8 +7,8 @@ filesets:
         files:
             - "source/bias_adder.sv"
         file_type: systemVerilogSource
-        # depend:
-        #     - "fusesoc:core:name"
+        depend:
+            - "u337mgteam2048:ece337:adder:1.0.0"
 
     synth:
         depend:
