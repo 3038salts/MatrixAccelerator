@@ -7,8 +7,13 @@ filesets:
         files:
             - "source/systolic.sv"
         file_type: systemVerilogSource
-        # depend:
-        #     - "fusesoc:core:name"
+        depend:
+            - "u337mgteam2048:ece337:skew_buf:1.0.0"
+            - "u337mgteam2048:ece337:conversion:1.0.0"
+            - "u337mgteam2048:ece337:processing_elem:1.0.0"
+            - "u337mgteam2048:ece337:adder:1.0.0"
+            - "u337mgteam2048:ece337:activation:1.0.0"
+            - "u337mgteam2048:ece337:rev_conversion:1.0.0"
 
     synth:
         depend:
