@@ -18,7 +18,7 @@ module activation (
 		else if (control == 3'd0) // ReLU
 			activations = ~preactivation[15] ? preactivation : 16'd0;
 		else if (control == 3'd1) // binary
-			activations = ~preactivation[15] & preactivation[9:0] > 10'd0 ? one : zero;
+			activations = ~preactivation[15] & preactivation[14:0] > 15'd0 ? one : zero;
 		else if (control == 3'd3) begin // leaky ReLU
 			if (~preactivation[15])
 				activations = preactivation;
