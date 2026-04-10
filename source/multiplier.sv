@@ -34,7 +34,7 @@ module multiplier (
                 product = {1'b1, data[9:0]} * {1'b1, weights[9:0]}; // 22 bits
                 normalized = product >> product[21]; // out of range [1, 2)
                 exp_adjust = exp_sum + {5'd0, product[21]}; // out of range [1, 2)
-                rounded = normalized + {11'd0, ((normalized[11] | |normalized[9:0]) & normalized[10]), 10'd0}; // rounding logic
+                rounded = normalized + {11'd0, ((normalized[10] | |normalized[8:0]) & normalized[9]), 10'd0}; // rounding logic
                 mantissa = rounded >> rounded[21]; // in case out of range [1, 2) again
                 exp = exp_adjust + {5'd0, rounded[21]}; // in case out of range [1, 2) again
                 if (exp >= 6'd31) // too big, goes to inf
