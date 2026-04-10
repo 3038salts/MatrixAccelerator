@@ -57,7 +57,7 @@ module adder (
             mantissa_small = exp_sum > exp_pre? mantissa_pre : mantissa_sum; // 11 bits
             new_mantissa_b = {mantissa_big, 2'b0}; // 13 bits
             exp = exp_sum > exp_pre ? {1'b0, exp_sum} : {1'b0, exp_pre}; // 6 bits
-            if (diff == 5'd0)
+            if (diff == 5'd0) // too small, goes to 0
                 new_mantissa_s = {mantissa_small, 2'b0}; // 13 bits
             else if (diff >= 5'd11) // difference too big to change result
                 new_mantissa_s = 13'd0;
@@ -68,7 +68,7 @@ module adder (
             end
             preanswer = sign_diff ? new_mantissa_b - new_mantissa_s : new_mantissa_b + new_mantissa_s; // 14 bits
             if (~sign_diff) begin
-                normalized = preanswer[13] ? {1'b0, preanswer[13:2], |preanswer[1:0]} : preanswer ; // 14 bits
+                normalized = preanswer >> preanswer[13]; // 14 bits
                 exp_norm = exp + {5'b0, preanswer[13]};
             end
             else begin
@@ -91,9 +91,9 @@ module adder (
                 normalized = preanswer << shift;
                 exp_norm = exp - {2'b0, shift};
             end
-            rounded = {1'b0, normalized} + {14'b0, ((normalized[2] || normalized[0]) && normalized[1])}; // rounding logic, 15 bits
-            mantissa_final = rounded >> rounded[14]; // in case
-            exp_final = exp_norm + {5'b0, rounded[14]}; // in case
+            rounded = {1'b0, normalized} + {12'd0, ((normalized[2] || normalized[0]) && normalized[1]), 2'd0}; // rounding logic, 15 bits
+            mantissa_final = rounded >> rounded[13]; // in case
+            exp_final = exp_norm + {5'b0, rounded[13]}; // in case
             if (preanswer == 14'd0) // subtracted to 0
                 next_result = {sign, 15'd0};
             else if (sign_diff && {2'b0, shift} >= exp) // subtraction magnitude too small, goes to 0
