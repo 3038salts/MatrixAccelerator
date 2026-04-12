@@ -7,8 +7,8 @@ filesets:
         files:
             - "source/controller.sv"
         file_type: systemVerilogSource
-        # depend:
-        #     - "fusesoc:core:name"
+        depend:
+            - "ece337:course-lib:sram1024x32_wrapper"
 
     synth:
         depend:
