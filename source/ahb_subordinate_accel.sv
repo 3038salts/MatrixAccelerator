@@ -30,6 +30,11 @@ module ahb_subordinate_accel (
     output logic output_ready
 );
 
+    logic weight_written;
+    logic input_written;
+    logic output_read;
+    logic overrun_err;
+
     logic [9:0] next_addr_reg, addr_reg;
     logic [1:0] next_size_reg, size_reg;
     logic next_write_reg, write_reg;
@@ -77,6 +82,7 @@ module ahb_subordinate_accel (
 
     err_state_t err_state, next_err_state;
 
+    //if inf or nan high dont make it go low until start_inference
     always_ff @(posedge clk, negedge n_rst) begin
         if (!n_rst) begin
             addr_reg <= 10'd0;
@@ -137,6 +143,10 @@ module ahb_subordinate_accel (
     assign start_inference = regs[34][0];
     assign load_weights = regs[34][1];
     assign output_ready = output_ready_reg;
+
+    assign weight_written = valid_reg && write_reg && (addr_reg >= 10'h0) && (addr_reg <= 10'h7);
+    assign input_written = valid_reg && write_reg && (addr_reg >= 10'h8) && (addr_reg <= 10'hF);
+    assign output_read = valid_reg && !write_reg && (addr_reg >= 10'h18) && (addr_reg <= 10'h1F);
 
     always_comb begin
         case (burst_size_reg)
