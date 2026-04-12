@@ -111,7 +111,7 @@ module controller (
     // the first valid output appears from the systolic array.
     // Skew buffer delay (7) + pipeline depth (8) + output de-skew (7) = 22
     // TODO: verify exact number with William
-    localparam DRAIN_CYCLES = 5'd22;
+    localparam DRAIN_CYCLES = 5'd8;
 
 
     // Bias and activation mode go straight from AHB sub to systolic array.
@@ -463,7 +463,16 @@ module controller (
             SHIFT_W: begin
                 busy = 1'b1;
                 load_weights_sys = 1'b1;
-                sys_inputs = data_buffer[row_counter];
+                // Transpose: take byte[row_counter] from each stored row
+                // So column becomes the new row for the systolic
+                sys_inputs = {data_buffer[7][row_counter*8 +: 8],
+                              data_buffer[6][row_counter*8 +: 8],
+                              data_buffer[5][row_counter*8 +: 8],
+                              data_buffer[4][row_counter*8 +: 8],
+                              data_buffer[3][row_counter*8 +: 8],
+                              data_buffer[2][row_counter*8 +: 8],
+                              data_buffer[1][row_counter*8 +: 8],
+                              data_buffer[0][row_counter*8 +: 8]};
                 next_row_counter = row_counter + 1;
             end
  
