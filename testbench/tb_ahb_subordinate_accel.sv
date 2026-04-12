@@ -44,4 +44,3 @@ module tb_ahb_subordinate ();
 endmodule
 
 /* verilator coverage_on */
-
