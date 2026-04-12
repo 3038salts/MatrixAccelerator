@@ -89,6 +89,7 @@ module controller (
  
     // Error and status tracking
     logic outputs_unread, next_outputs_unread;
+	logic [3:0] saved_input_ptr, next_saved_input_ptr;
  
     // SRAM_W signals (sram for weights)
     logic [9:0] sram_w_lo_addr, sram_w_hi_addr;
@@ -188,6 +189,7 @@ module controller (
             out_idx <= 4'd0;
             output_rd_ptr <= 4'd0;
             outputs_unread <= 1'b0;
+			saved_input_ptr <= 4'd0;
             for (int i = 0; i < 8; i++) begin
                 data_buffer[i] <= 64'd0;
                 output_buffer[i] <= 64'd0;
@@ -203,6 +205,7 @@ module controller (
             out_idx <= next_out_idx;
             output_rd_ptr <= next_output_rd_ptr;
             outputs_unread <= next_outputs_unread;
+			saved_input_ptr <= next_saved_input_ptr;
             for (int i = 0; i < 8; i++) begin
                 data_buffer[i] <= next_data_buffer[i];
                 output_buffer[i] <= next_output_buffer[i];
@@ -347,6 +350,7 @@ module controller (
         next_out_idx = out_idx;
         next_output_rd_ptr = output_rd_ptr;
         next_outputs_unread = outputs_unread;
+		next_saved_input_ptr = saved_input_ptr;
  
         // Buffer defaults: hold current value
         for (int i = 0; i < 8; i++) begin
@@ -358,7 +362,7 @@ module controller (
         if (output_read) begin
             next_output_rd_ptr = output_rd_ptr + 1;
             // If we've read all outputs, clear the unread flag
-            if (output_rd_ptr == input_ptr - 1)
+            if (output_rd_ptr == saved_input_ptr - 1)
                 next_outputs_unread = 1'b0;
         end
  
@@ -529,7 +533,8 @@ module controller (
             // the first output is valid.
             PRE_DRAIN: begin
                 busy = 1'b1;
-                next_drain_counter = drain_counter - 1;
+                if (drain_counter != 5'd0) // prevention against underflow
+                    next_drain_counter = drain_counter - 1;
                 next_row_counter = 4'd0; // reset for CAPTURE indexing
             end
  
@@ -548,6 +553,7 @@ module controller (
             DONE: begin
                 inference_done = 1'b1;
                 next_outputs_unread = 1'b1;
+				next_saved_input_ptr = input_ptr; // save before clearing
                 next_input_ptr = 4'd0;
                 next_output_rd_ptr = 4'd0;
                 next_row_counter = 4'd0;
