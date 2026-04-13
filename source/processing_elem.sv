@@ -28,7 +28,7 @@ module processing_elem (
 		else
 			good_data = 16'd0;
 	end
-	multiplier mult (.data(data), .weights(weights), .preresult(preresult));
+	multiplier mult (.data(good_data), .weights(weights), .preresult(preresult));
 	adder add (.partial_sum(partial_sum), .preresult(preresult), .next_result(next_result));
 endmodule
 
