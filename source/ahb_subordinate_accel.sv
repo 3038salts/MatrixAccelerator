@@ -15,6 +15,7 @@ module ahb_subordinate_accel (
     input logic inference_done,
     input logic weights_done,
     input logic buffer_occ_err,
+    input logic overrun_err,
     input logic [1:0] infnan,
     input logic [63:0] accel_output,
 
@@ -33,7 +34,6 @@ module ahb_subordinate_accel (
     logic weight_written;
     logic input_written;
     logic output_read;
-    logic overrun_err;
 
     logic [9:0] next_addr_reg, addr_reg;
     logic [1:0] next_size_reg, size_reg;
@@ -399,9 +399,6 @@ module ahb_subordinate_accel (
         if (weights_done)
             next_regs[34][1] = 1'b0;
 
-        if (read && (haddr >= 10'h18) && (haddr <= 10'h1F))
-            next_outputs_consumed = 1'b1;
-
         if ((err_state == IDLE) && hsel && ((htrans == 2'b10) || (htrans == 2'b11)) && (access_error || align_error || busy_blocked || burst_error)) begin
             next_error_pending_reg = 1'b1;
         end
@@ -449,8 +446,10 @@ module ahb_subordinate_accel (
                 next_regs[32] = 8'h0;
             if (addr_reg == 10'h21)
                 next_regs[33] = 8'h0;
-            if ((addr_reg >= 10'h18) && (addr_reg <= 10'h1F))
+            if ((addr_reg >= 10'h18) && (addr_reg <= 10'h1F)) begin
                 next_output_ready = 1'b0;
+                next_outputs_consumed = 1'b1;
+            end
         end
         
         if (valid_reg && write_reg) begin
@@ -574,7 +573,7 @@ module ahb_subordinate_accel (
                 next_regs[34][0] = 1'b0;
                 next_regs[34][7:2] = 6'b0;
                 if (write_byte0[0]) begin
-                    if (!outputs_consumed && output_ready_reg)
+                    if (overrun_err)
                         next_regs[32][1] = 1'b1;
                     else
                         next_regs[34][0] = 1'b1;
@@ -601,7 +600,7 @@ module ahb_subordinate_accel (
                             3'd3: next_hrdata = {32'd0, regs[haddr[5:0]], 24'd0};
                             3'd4: next_hrdata = {24'd0, regs[haddr[5:0]], 32'd0};
                             3'd5: next_hrdata = {16'd0, regs[haddr[5:0]], 40'd0};
-                            3'd6: next_hrdata = {16'd0, regs[haddr[5:0]], 48'd0};
+                            3'd6: next_hrdata = {8'd0, regs[haddr[5:0]], 48'd0};
                             3'd7: next_hrdata = {regs[haddr[5:0]], 56'd0};
                             default: next_hrdata = 64'h0;
                         endcase
@@ -642,27 +641,78 @@ module ahb_subordinate_accel (
                                regs[27], regs[26], regs[25], regs[24]};
             end
 
-            //Error register
+            //Error register low byte
             else if (haddr == 10'h20) begin
-                next_hrdata = {56'd0, regs[32]};
+                case (haddr[2:0])
+                    3'd0: next_hrdata = {56'd0, regs[32]};
+                    3'd1: next_hrdata = {48'd0, regs[32], 8'd0};
+                    3'd2: next_hrdata = {40'd0, regs[32], 16'd0};
+                    3'd3: next_hrdata = {32'd0, regs[32], 24'd0};
+                    3'd4: next_hrdata = {24'd0, regs[32], 32'd0};
+                    3'd5: next_hrdata = {16'd0, regs[32], 40'd0};
+                    3'd6: next_hrdata = {8'd0, regs[32], 48'd0};
+                    3'd7: next_hrdata = {regs[32], 56'd0};
+                    default: next_hrdata = 64'h0;
+                endcase
             end
-
+            //Error regsiter high byte
             else if (haddr == 10'h21) begin
-                next_hrdata = {56'd0, regs[33]};
+                case (haddr[2:0])
+                    3'd0: next_hrdata = {56'd0, regs[33]};
+                    3'd1: next_hrdata = {48'd0, regs[33], 8'd0};
+                    3'd2: next_hrdata = {40'd0, regs[33], 16'd0};
+                    3'd3: next_hrdata = {32'd0, regs[33], 24'd0};
+                    3'd4: next_hrdata = {24'd0, regs[33], 32'd0};
+                    3'd5: next_hrdata = {16'd0, regs[33], 40'd0};
+                    3'd6: next_hrdata = {8'd0, regs[33], 48'd0};
+                    3'd7: next_hrdata = {regs[33], 56'd0};
+                    default: next_hrdata = 64'h0;
+                endcase
             end
 
+            //Control register 
             else if (haddr == 10'h22) begin
-                next_hrdata = {56'd0, regs[34]};
+                case (haddr[2:0])
+                    3'd0: next_hrdata = {56'd0, regs[34]};
+                    3'd1: next_hrdata = {48'd0, regs[34], 8'd0};
+                    3'd2: next_hrdata = {40'd0, regs[34], 16'd0};
+                    3'd3: next_hrdata = {32'd0, regs[34], 24'd0};
+                    3'd4: next_hrdata = {24'd0, regs[34], 32'd0};
+                    3'd5: next_hrdata = {16'd0, regs[34], 40'd0};
+                    3'd6: next_hrdata = {8'd0, regs[34], 48'd0};
+                    3'd7: next_hrdata = {regs[34], 56'd0};
+                    default: next_hrdata = 64'h0;
+                endcase
             end
 
             //Status register 
             else if (haddr == 10'h23) begin
-                next_hrdata = {62'd0, busy, output_ready_reg};
+                case (haddr[2:0])
+                    3'd0: next_hrdata = {56'd0, {6'd0, busy, output_ready_reg}};
+                    3'd1: next_hrdata = {48'd0, {6'd0, busy, output_ready_reg}, 8'd0};
+                    3'd2: next_hrdata = {40'd0, {6'd0, busy, output_ready_reg}, 16'd0};
+                    3'd3: next_hrdata = {32'd0, {6'd0, busy, output_ready_reg}, 24'd0};
+                    3'd4: next_hrdata = {24'd0, {6'd0, busy, output_ready_reg}, 32'd0};
+                    3'd5: next_hrdata = {16'd0, {6'd0, busy, output_ready_reg}, 40'd0};
+                    3'd6: next_hrdata = {8'd0, {6'd0, busy, output_ready_reg}, 48'd0};
+                    3'd7: next_hrdata = {{6'd0, busy, output_ready_reg}, 56'd0};
+                    default: next_hrdata = 64'h0;
+                endcase
             end
 
             //Activation register
             else if (haddr == 10'h24) begin
-                next_hrdata = {56'd0, regs[36]};
+                case (haddr[2:0])
+                    3'd0: next_hrdata = {56'd0, regs[36]};
+                    3'd1: next_hrdata = {48'd0, regs[36], 8'd0};
+                    3'd2: next_hrdata = {40'd0, regs[36], 16'd0};
+                    3'd3: next_hrdata = {32'd0, regs[36], 24'd0};
+                    3'd4: next_hrdata = {24'd0, regs[36], 32'd0};
+                    3'd5: next_hrdata = {16'd0, regs[36], 40'd0};
+                    3'd6: next_hrdata = {8'd0, regs[36], 48'd0};
+                    3'd7: next_hrdata = {regs[36], 56'd0};
+                    default: next_hrdata = 64'h0;
+                endcase
             end
         end
 
@@ -823,8 +873,6 @@ module ahb_subordinate_accel (
         end
 
         if (buffer_occ_err)
-            next_regs[32][0] = 1'b1;
-        if (overrun_err)
             next_regs[32][0] = 1'b1;
         if (nan_flag)
             next_regs[33][0] = 1'b1;

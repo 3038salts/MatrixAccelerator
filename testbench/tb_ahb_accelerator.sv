@@ -32,7 +32,13 @@ module tb_ahb_accelerator ();
     end
     endtask
 
-    ahb_accelerator #() DUT (.*);
+    ahb_accelerator DUT (
+        .clk(clk), .n_rst(n_rst), .hsel(hsel), .haddr(haddr), .htrans(htrans), .hburst(hburst), .hsize(hsize), .hwrite(hwrite), .hwdata(hwdata), .hrdata(hrdata), .hresp(hresp), .hready(hready)
+    );
+
+    ahb_model_updated #(.DATA_WIDTH(8), .ADDR_WIDTH(10)) BFM (
+        .clk(clk), .hsel(hsel). haddr(haddr), .hsize(hsize), .htrans(htrans), .hburst(hburst), .hwrite(hwrite), .hwdata(hwdata), .hrdata(hrdata), .hresp(hresp), .hready(hready)
+    );
 
     initial begin
         n_rst = 1;
