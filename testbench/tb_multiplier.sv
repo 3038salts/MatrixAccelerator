@@ -42,7 +42,7 @@ module tb_multiplier ();
 		input string tag;
 		begin
 			if (preresult != expected_preresult) 
-				$display("Test case failed for %s. Exp: %h Got; %h", tag, expected_preresult, preresult);
+				$display("Test case failed for %s. Exp: %h Got: %h", tag, expected_preresult, preresult);
 		end
 	endtask
 
