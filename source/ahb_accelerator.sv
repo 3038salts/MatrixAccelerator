@@ -4,14 +4,90 @@ module ahb_accelerator (
     input logic clk, n_rst,
 );
     logic load_weights;
-    logic [63:0] inputs, bias, corrected_activations;
-    logic [2:0] activation_mode;
     logic [1:0] infnan;
-    systolic (.clk(clk), .n_rst(n_rst), .inputs(inputs), .bias(bias), .corrected_activations(corrected_activations), .activation_mode(activation_mode), .infnan(infnan));
-    ahb_subordinate_accel ( 
-        .clk(clk), .n_rst(n_rst), .hsel(hsel), .haddr(haddr), .htrans(htrans), .hburst(hburst), .hsize(hsize[1:0]), .hwrite(hwrite), .hwdata(hwdata), .busy(busy), .inference_done(inference_done), .weights_done(weights_done), .buffer_occ_err(buffer_occ_err), .overrun_err(overrun_err), .infnan(infnan), .accel_output(accel_output), .hrdata(hrdata), .hresp(hresp), .hready(hready), .weight_val(weight_val), .input_val(input_val), .bias_val(bias), .activation_mode(activation_mode), .start_inference(start_inference), .load_weights(load_weights), .output_ready(output_ready)
+
+    logic [63:0] weight_val, input_val, bias_val, accel_output;
+    logic [1:0] activation_mode;
+    logic weight_written, input_written, output_read;
+    logic start_inference;
+    logic busy, weights_done, inference_done, output_ready;
+    logic buf_occ_err, overrun_err, nan_err, inf_err;
+
+    logic [63:0] sys_inputs, sys_bias, corrected_activations;
+    logic load_weights_sys;
+    logic [2:0] sys_act_mode;
+
+     ahb_subordinate ahb_sub (
+        .clk(clk),
+        .n_rst(n_rst),
+        .hsel(hsel),
+        .haddr(haddr),
+        .htrans(htrans),
+        .hburst(hburst),
+        .hsize(hsize),
+        .hwrite(hwrite),
+        .hwdata(hwdata),
+        .busy(busy),
+        .inference_done(inference_done),
+        .weights_done(weights_done),
+        .buffer_occ_err(buf_occ_err),
+        .nan_flag(nan_err),
+        .inf_flag(inf_err),
+        .accel_output(accel_output),
+        .overrun_err(overrun_err),
+        .hrdata(hrdata),
+        .hresp(hresp),
+        .hready(hready),
+        .weight_val(weight_val),
+        .input_val(input_val),
+        .bias_val(bias_val),
+        .activation_mode(activation_mode),
+        .start_inference(start_inference),
+        .load_weights(load_weights),
+        .output_ready(output_ready),
+        .weight_written(weight_written),
+        .input_written(input_written),
+        .output_read(output_read)
     );
 
+    controller ctrl (
+        .clk(clk),
+        .n_rst(n_rst),
+        .weight_val(weight_val),
+        .input_val(input_val),
+        .bias_val(bias_val),
+        .activation_mode(activation_mode),
+        .weight_written(weight_written),
+        .input_written(input_written),
+        .load_weights(load_weights),
+        .start_inference(start_inference),
+        .output_read(output_read),
+        .corrected_activations(corrected_activations),
+        .infnan(infnan),
+        .busy(busy),
+        .weights_done(weights_done),
+        .inference_done(inference_done),
+        .accel_output(accel_output),
+        .buf_occ_err(buf_occ_err),
+        .overrun_err(overrun_err),
+        .nan_err(nan_err),
+        .inf_err(inf_err),
+        .sys_inputs(sys_inputs),
+        .load_weights_sys(load_weights_sys),
+        .sys_bias(sys_bias),
+        .sys_act_mode(sys_act_mode)
+    );
+
+    systolic sys_array (
+        .clk(clk),
+        .n_rst(n_rst),
+        .load_weights(load_weights_sys),
+        .inputs(sys_inputs),
+        .bias(sys_bias),
+        .activation_mode(sys_act_mode),
+        .corrected_activations(corrected_activations),
+        .infnan(infnan)
+    );
 
 endmodule
 
