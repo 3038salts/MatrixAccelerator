@@ -76,6 +76,8 @@ module tb_multiplier ();
 		n_rst = 1;
 		reset_dut;
 		i = 0;
+		j = 0;
+		@(negedge clk);
 
 		// NaN multiplication
 		set_tv(NaN, NaN, NaN, i++, "NaN * NaN");

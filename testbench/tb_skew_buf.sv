@@ -113,6 +113,9 @@ module tb_skew_buf ();
 		i = 0;
 		j = 0;
 
+		@(negedge clk);
+		check_output(64'h0, "reset");
+
 		// setting weights
 		set_tv(1'b1, weights_col8_vector, weights_col8_vector, i++, "load weights col 8");
 		set_tv(1'b1, weights_col7_vector, weights_col7_vector, i++, "load weights col 7");
@@ -144,16 +147,16 @@ module tb_skew_buf ();
 		set_tv(1'b0, 64'b0, stag_inputs_col16_vector, i++, "reset 8");
 
 		for (j = 0; j < i; j++) begin
-			if (j < 16) begin
-				load_weights = test_vec[j].load_weights;
-				inputs = test_vec[j].inputs;
+			load_weights = test_vec[j].load_weights;
+			inputs = test_vec[j].inputs;
+			if (j == 8) begin
+				@(posedge clk);
+				check_output(test_vec[j].stag_inputs, test_vec[j].tag);
 			end
 			else begin
-				load_weights = 1'b0;
-				inputs = 64'b0;
+				@(negedge clk);
+				check_output(test_vec[j].stag_inputs, test_vec[j].tag);
 			end
-			@(negedge clk);
-			check_output(test_vec[j].stag_inputs, test_vec[j].tag);
 		end
 		$finish;
 	end
