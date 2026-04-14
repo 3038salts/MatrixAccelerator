@@ -21,10 +21,10 @@ module skew_buf (
 						if (j == 0)
 							next_skew[i][j] = inputs[(i + 1) * 8 + 7:(i + 1) * 8];
 						else // move input data to next register
-							next_skew[i][j] <= skew[i][j - 1];
+							next_skew[i][j] = skew[i][j - 1];
 					end
 					else // stops the skew buffer from getting weight data
-						next_skew[i][j] <= skew[i][j];
+						next_skew[i][j] = skew[i][j];
 				end
 			end
 		end
