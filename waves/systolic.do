@@ -10,14 +10,14 @@ add wave -noupdate -radix binary /tb_systolic/activation_mode
 add wave -noupdate -radix binary /tb_systolic/infnan
 add wave -noupdate -radix unsigned /tb_systolic/i
 add wave -noupdate -radix unsigned /tb_systolic/j
+add wave -noupdate -radix unsigned /tb_systolic/k
 add wave -noupdate /tb_systolic/DUT/stag_inputs
-add wave -noupdate -expand /tb_systolic/DUT/data
+add wave -noupdate /tb_systolic/DUT/data
 add wave -noupdate /tb_systolic/DUT/partial_sum_out
 add wave -noupdate /tb_systolic/DUT/skewer/inputs
 add wave -noupdate /tb_systolic/DUT/skewer/stag_inputs
-add wave -noupdate /tb_systolic/DUT/skewer/bypass
 TreeUpdate [SetDefaultTree]
-WaveRestoreCursors {{Cursor 1} {38800 ps} 0}
+WaveRestoreCursors {{Cursor 1} {161299 ps} 0}
 quietly wave cursor active 1
 configure wave -namecolwidth 150
 configure wave -valuecolwidth 155
@@ -33,4 +33,4 @@ configure wave -griddelta 40
 configure wave -timeline 0
 configure wave -timelineunits ps
 update
-WaveRestoreZoom {33826 ps} {48770 ps}
+WaveRestoreZoom {145363 ps} {297613 ps}
