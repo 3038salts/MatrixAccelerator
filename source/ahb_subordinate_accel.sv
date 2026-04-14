@@ -30,9 +30,6 @@ module ahb_subordinate_accel (
     output logic load_weights,
     output logic output_ready
 );
-
-    logic weight_written;
-    logic input_written;
     logic output_read;
 
     logic [9:0] next_addr_reg, addr_reg;
@@ -388,14 +385,6 @@ module ahb_subordinate_accel (
             next_regs[34][0] = 1'b0;
         end
         
-        //Error reg updates
-        if (buffer_occ_err)
-            next_regs[32][0] = 1'b1;
-        if (nan_flag)
-            next_regs[33][0] = 1'b1;
-        if (inf_flag)
-            next_regs[33][1] = 1'b1;
-        
         if (weights_done)
             next_regs[34][1] = 1'b0;
 
@@ -655,7 +644,7 @@ module ahb_subordinate_accel (
                     default: next_hrdata = 64'h0;
                 endcase
             end
-            //Error regsiter high byte
+            //Error register high byte
             else if (haddr == 10'h21) begin
                 case (haddr[2:0])
                     3'd0: next_hrdata = {56'd0, regs[33]};
