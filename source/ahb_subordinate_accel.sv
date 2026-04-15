@@ -16,6 +16,7 @@ module ahb_subordinate_accel (
     input logic weights_done,
     input logic buffer_occ_err,
     input logic overrun_err,
+    input logic output_ready,
     input logic [1:0] infnan,
     input logic [63:0] accel_output,
 
@@ -33,13 +34,11 @@ module ahb_subordinate_accel (
     output logic output_read
 );
 
-
+    
     logic [9:0] next_addr_reg, addr_reg;
     logic [1:0] next_size_reg, size_reg;
     logic next_write_reg, write_reg;
     logic next_valid_reg, valid_reg;
-    logic output_ready_reg, next_output_ready;
-    logic outputs_consumed, next_outputs_consumed;
     logic error_pending_reg, next_error_pending_reg;
 
     logic [7:0] regs [0:36];
@@ -98,8 +97,6 @@ module ahb_subordinate_accel (
             burst_write_reg <= 1'b0;
             burst_count_reg <= 5'd0;
 
-            output_ready_reg <= 1'b0;
-            outputs_consumed <= 1'b1;
             error_pending_reg <= 1'b0;
             err_state <= IDLE;
 
@@ -121,8 +118,6 @@ module ahb_subordinate_accel (
             burst_write_reg <= next_burst_write_reg;
             burst_count_reg <= next_burst_count_reg;
 
-            output_ready_reg <= next_output_ready;
-            outputs_consumed <= next_outputs_consumed;
             error_pending_reg <= next_error_pending_reg;
             err_state <= next_err_state;
 
@@ -307,8 +302,6 @@ module ahb_subordinate_accel (
         next_error_pending_reg = 1'b0;
 
         next_hrdata = hrdata_reg;
-        next_output_ready = output_ready_reg;
-        next_outputs_consumed = outputs_consumed;
 
         next_burst_active = burst_active;
         next_burst_type_reg = burst_type_reg;
@@ -382,8 +375,6 @@ module ahb_subordinate_accel (
             next_regs[29] = accel_output[47:40];
             next_regs[30] = accel_output[55:48];
             next_regs[31] = accel_output[63:56];
-            next_output_ready = 1'b1;
-            next_outputs_consumed = 1'b0;
             next_regs[34][0] = 1'b0;
         end
         
@@ -437,10 +428,6 @@ module ahb_subordinate_accel (
                 next_regs[32] = 8'h0;
             if (addr_reg == 10'h21)
                 next_regs[33] = 8'h0;
-            if ((addr_reg >= 10'h18) && (addr_reg <= 10'h1F)) begin
-                next_output_ready = 1'b0;
-                next_outputs_consumed = 1'b1;
-            end
         end
         
         if (valid_reg && write_reg) begin
@@ -676,14 +663,14 @@ module ahb_subordinate_accel (
             //Status register 
             else if (haddr == 10'h23) begin
                 case (haddr[2:0])
-                    3'd0: next_hrdata = {56'd0, {6'd0, busy, output_ready_reg}};
-                    3'd1: next_hrdata = {48'd0, {6'd0, busy, output_ready_reg}, 8'd0};
-                    3'd2: next_hrdata = {40'd0, {6'd0, busy, output_ready_reg}, 16'd0};
-                    3'd3: next_hrdata = {32'd0, {6'd0, busy, output_ready_reg}, 24'd0};
-                    3'd4: next_hrdata = {24'd0, {6'd0, busy, output_ready_reg}, 32'd0};
-                    3'd5: next_hrdata = {16'd0, {6'd0, busy, output_ready_reg}, 40'd0};
-                    3'd6: next_hrdata = {8'd0, {6'd0, busy, output_ready_reg}, 48'd0};
-                    3'd7: next_hrdata = {{6'd0, busy, output_ready_reg}, 56'd0};
+                    3'd0: next_hrdata = {56'd0, {6'd0, busy, output_ready}};
+                    3'd1: next_hrdata = {48'd0, {6'd0, busy, output_ready}, 8'd0};
+                    3'd2: next_hrdata = {40'd0, {6'd0, busy, output_ready}, 16'd0};
+                    3'd3: next_hrdata = {32'd0, {6'd0, busy, output_ready}, 24'd0};
+                    3'd4: next_hrdata = {24'd0, {6'd0, busy, output_ready}, 32'd0};
+                    3'd5: next_hrdata = {16'd0, {6'd0, busy, output_ready}, 40'd0};
+                    3'd6: next_hrdata = {8'd0, {6'd0, busy, output_ready}, 48'd0};
+                    3'd7: next_hrdata = {{6'd0, busy, output_ready}, 56'd0};
                     default: next_hrdata = 64'h0;
                 endcase
             end
