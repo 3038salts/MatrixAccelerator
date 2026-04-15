@@ -53,6 +53,7 @@ module tb_ahb_accelerator ();
    logic [63:0] hrdata;
    logic        hresp;
    logic        hready;
+   logic [63:0] status_word;
 
 
    // -------------------------------------------------------------------------
@@ -697,7 +698,7 @@ ahb_read64(10'h18, read_data);
            $error("  FAIL");
            fail_count++;
        end
-               // ------------------------------------------------------------------
+        // ------------------------------------------------------------------
        // TEST 12  [Crit 4]  Status register: busy=1 during inference,
        //                    output_ready=1 after completion
        // ------------------------------------------------------------------
@@ -720,7 +721,9 @@ ahb_read64(10'h18, read_data);
        // give controller a couple cycles to enter busy
        @(posedge clk);
        @(posedge clk);
-       ahb_read8(10'h23, status_byte);
+       @(posedge clk);
+       ahb_read64(10'h23, status_word);
+       status_byte = status_word[31:24];
 
 
        $display("  status during inference: %h  (expect bit[1]=busy=1)", status_byte);
