@@ -7,8 +7,11 @@ filesets:
         files:
             - "source/ahb_accelerator.sv"
         file_type: systemVerilogSource
-        # depend:
-        #     - "fusesoc:core:name"
+        depend:
+            - "u337mgteam2048:ece337:ahb_subordinate_accel:1.0.0"
+            - "u337mgteam2048:ece337:controller:1.0.0"
+            - "u337mgteam2048:ece337:systolic:1.0.0"
+            - "ece337:course-lib:ahb_model_updated"
 
     synth:
         depend:
