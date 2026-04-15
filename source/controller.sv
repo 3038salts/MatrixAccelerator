@@ -17,7 +17,7 @@ module controller (
  
 	// from systolic array
     input logic [63:0] corrected_activations,
-    input logic [1:0] infnan, // bit 1 = any inf, bit 0 = any nan
+    //input logic [1:0] infnan, // bit 1 = any inf, bit 0 = any nan
  
     // to ahb subordinate
     output logic busy,
@@ -26,8 +26,8 @@ module controller (
     output logic [63:0] accel_output,
     output logic buf_occ_err,
     output logic overrun_err,
-    output logic nan_err,
-    output logic inf_err,
+    //output logic nan_err,
+   // output logic inf_err,
 
 	// to systolic array
     output logic [63:0] sys_inputs, // both weight and input data
@@ -313,8 +313,8 @@ module controller (
         // Error signals
         buf_occ_err = 1'b0;
         overrun_err = 1'b0;
-        nan_err = infnan[0]; // from systolic
-        inf_err = infnan[1]; // from systolic
+        //nan_err = infnan[0]; // from systolic
+        //inf_err = infnan[1]; // from systolic
  
         sram_w_lo_addr = 10'd0;
         sram_w_lo_we = 1'b0;
