@@ -366,15 +366,16 @@ module ahb_subordinate_accel (
             next_regs[i] = regs[i];
         end
 
+        next_regs[24] = accel_output[7:0];
+        next_regs[25] = accel_output[15:8];
+        next_regs[26] = accel_output[23:16];
+        next_regs[27] = accel_output[31:24];
+        next_regs[28] = accel_output[39:32];
+        next_regs[29] = accel_output[47:40];
+        next_regs[30] = accel_output[55:48];
+        next_regs[31] = accel_output[63:56];
+        
         if (inference_done) begin
-            next_regs[24] = accel_output[7:0];
-            next_regs[25] = accel_output[15:8];
-            next_regs[26] = accel_output[23:16];
-            next_regs[27] = accel_output[31:24];
-            next_regs[28] = accel_output[39:32];
-            next_regs[29] = accel_output[47:40];
-            next_regs[30] = accel_output[55:48];
-            next_regs[31] = accel_output[63:56];
             next_regs[34][0] = 1'b0;
         end
         
