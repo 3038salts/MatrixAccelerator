@@ -860,17 +860,5 @@ module ahb_subordinate_accel (
             next_regs[32][3] = 1'b1;
     end
 
-always @(posedge clk) begin
-    if (hsel && htrans[1] &&
-        (access_error || align_error || busy_blocked || burst_error)) begin
-
-        $display("ERROR DETECTED @ t=%0t", $time);
-        $display("  haddr=%h hwrite=%b hsize=%0d htrans=%b busy=%b",
-                 haddr, hwrite, hsize, htrans, busy);
-        $display("  access=%b align=%b busyblk=%b burst=%b",
-                 access_error, align_error, busy_blocked, burst_error);
-        $display("  hresp=%b hready=%b\n", hresp, hready);
-    end
-end
 endmodule
 
