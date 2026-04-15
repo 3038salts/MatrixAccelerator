@@ -8,7 +8,7 @@ module controller (
     input logic [63:0] corrected_activations,
     output logic busy, weights_done, inference_done,
     output logic [63:0] accel_output,
-    output logic buf_occ_err, overrun_err, outputs_unread,
+    output logic buf_occ_err, overrun_err, outputs_unread, busy_blocked_err,
     output logic [63:0] sys_inputs,
     output logic load_weights_sys,
     output logic [63:0] sys_bias,
@@ -44,7 +44,7 @@ module controller (
     logic [4:0] drain_counter, next_drain_counter;
     logic [7:0] out_idx, next_out_idx;
     logic [7:0] output_rd_ptr, next_output_rd_ptr;
-    logic next_outputs_unread;
+    logic next_outputs_unread, overrun_err_reg;
     logic [7:0] saved_input_ptr, next_saved_input_ptr;
 
     // Buffers
@@ -89,6 +89,7 @@ module controller (
             drain_counter <= 0; out_idx <= 0; output_rd_ptr <= 0;
             outputs_unread <= 0; saved_input_ptr <= 0;
             prefetch_reg <= 0; sram_rd_ptr <= 0;
+            overrun_err_reg <= 0;
             for (int i = 0; i < 8; i++) begin
                 data_buffer[i] <= 0; output_buffer[i] <= 0;
             end
@@ -180,7 +181,7 @@ module controller (
     always_comb begin
         busy = 1'b0; weights_done = 1'b0; inference_done = 1'b0;
         sys_inputs = 64'd0; load_weights_sys = 1'b0;
-        buf_occ_err = 1'b0; overrun_err = 1'b0;
+        buf_occ_err = 1'b0; overrun_err = 1'b0; busy_blocked_err = 1'b0;
 
 
         sram_w_lo_addr = 10'd0; sram_w_lo_we = 0; sram_w_lo_re = 0; sram_w_lo_wdata = 32'd0;
@@ -207,7 +208,7 @@ module controller (
         // Errors
         if (input_ptr > 8'd128) buf_occ_err = 1'b1;
         if (weight_ptr > 4'd8) buf_occ_err = 1'b1;
-        if (start_inference_rise && outputs_unread) overrun_err = 1'b1;
+        
 
         case (curr_state)
             IDLE: begin
@@ -352,6 +353,9 @@ module controller (
                 busy = 1;
                 next_output_buffer[out_idx[2:0]] = corrected_activations;
                 next_out_idx = out_idx + 8'd1;
+                if (out_idx == saved_input_ptr - 1) begin
+                    next_outputs_unread = 1;
+                end
             end
 
             // >8 outputs: write to SRAM (interleaved even/odd)
@@ -365,6 +369,9 @@ module controller (
                     sram_w_hi_we = 1; sram_w_hi_addr = {3'd0, out_idx[7:1]}; sram_w_hi_wdata = corrected_activations[63:32];
                 end
                 next_out_idx = out_idx + 8'd1;
+                if (out_idx == saved_input_ptr - 1) begin
+                    next_outputs_unread = 1;
+                end
             end
 
             // Output SRAM read for >8 mode
@@ -401,7 +408,7 @@ module controller (
 
             DONE: begin
                 inference_done = 1;
-                next_outputs_unread = 1;
+                //next_outputs_unread = 1; // NEW FIX
                 next_input_ptr = 0;
                 next_output_rd_ptr = 0;
                 next_row_counter = 0;
@@ -411,5 +418,8 @@ module controller (
 
             default: next_row_counter = 8'd0;
         endcase
+
+        if (start_inference_rise && (outputs_unread || next_outputs_unread)) overrun_err = 1'b1; // NEW FIX
+        if ((weight_written || input_written) && busy) busy_blocked_err = 1'b1;
     end
 endmodule
