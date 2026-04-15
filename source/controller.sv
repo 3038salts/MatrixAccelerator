@@ -6,7 +6,6 @@ module controller (
     input logic [1:0] activation_mode,
     input logic weight_written, input_written, load_weights, start_inference, output_read,
     input logic [63:0] corrected_activations,
-    input logic [1:0] infnan,
     output logic busy, weights_done, inference_done,
     output logic [63:0] accel_output,
     output logic buf_occ_err, overrun_err, outputs_unread,
@@ -182,7 +181,7 @@ module controller (
         busy = 1'b0; weights_done = 1'b0; inference_done = 1'b0;
         sys_inputs = 64'd0; load_weights_sys = 1'b0;
         buf_occ_err = 1'b0; overrun_err = 1'b0;
-        nan_err = infnan[0]; inf_err = infnan[1];
+
 
         sram_w_lo_addr = 10'd0; sram_w_lo_we = 0; sram_w_lo_re = 0; sram_w_lo_wdata = 32'd0;
         sram_w_hi_addr = 10'd0; sram_w_hi_we = 0; sram_w_hi_re = 0; sram_w_hi_wdata = 32'd0;
