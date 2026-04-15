@@ -2,6 +2,16 @@
 
 module ahb_accelerator (
     input logic clk, n_rst,
+    input logic hsel,
+    input logic [9:0] haddr,
+    input logic [1:0] htrans,
+    input logic [2:0] hburst,
+    input logic [1:0] hsize,
+    input logic hwrite,
+    input logic [63:0] hwdata,
+    output logic [63:0] hrdata,
+    output logic hresp,
+    output logic hready
 );
     logic load_weights;
     logic [1:0] infnan;
@@ -45,7 +55,6 @@ module ahb_accelerator (
         .activation_mode(activation_mode),
         .start_inference(start_inference),
         .load_weights(load_weights),
-        .output_ready(output_ready),
         .weight_written(weight_written),
         .input_written(input_written),
         .output_read(output_read)
