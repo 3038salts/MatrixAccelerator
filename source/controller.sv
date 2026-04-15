@@ -26,6 +26,7 @@ module controller (
     output logic [63:0] accel_output,
     output logic buf_occ_err,
     output logic overrun_err,
+    output logic outputs_unread;
     //output logic nan_err,
    // output logic inf_err,
 
@@ -88,7 +89,8 @@ module controller (
     logic [3:0] output_rd_ptr, next_output_rd_ptr;
  
     // Error and status tracking
-    logic outputs_unread, next_outputs_unread;
+    //logic outputs_unread, next_outputs_unread;
+    logic next_outputs_unread;
 	logic [3:0] saved_input_ptr, next_saved_input_ptr;
  
     // SRAM_W signals (sram for weights)

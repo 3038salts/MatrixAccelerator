@@ -16,6 +16,7 @@ module ahb_accelerator (
     logic [63:0] sys_inputs, sys_bias, corrected_activations;
     logic load_weights_sys;
     logic [2:0] sys_act_mode;
+    logic outputs_unread;
 
      ahb_subordinate ahb_sub (
         .clk(clk),
@@ -34,6 +35,7 @@ module ahb_accelerator (
         .infnan(infnan),
         .accel_output(accel_output),
         .overrun_err(overrun_err),
+        .output_ready(outputs_unread),
         .hrdata(hrdata),
         .hresp(hresp),
         .hready(hready),
@@ -68,6 +70,7 @@ module ahb_accelerator (
         .accel_output(accel_output),
         .buf_occ_err(buf_occ_err),
         .overrun_err(overrun_err),
+        .outputs_unread(outputs_unread),
         .sys_inputs(sys_inputs),
         .load_weights_sys(load_weights_sys),
         .sys_bias(sys_bias),
