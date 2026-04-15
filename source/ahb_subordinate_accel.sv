@@ -28,9 +28,11 @@ module ahb_subordinate_accel (
     output logic [1:0] activation_mode,
     output logic start_inference,
     output logic load_weights,
-    output logic output_ready
+    output logic weight_written,
+    output logic input_written,
+    output logic output_read
 );
-    logic output_read;
+
 
     logic [9:0] next_addr_reg, addr_reg;
     logic [1:0] next_size_reg, size_reg;
@@ -137,9 +139,9 @@ module ahb_subordinate_accel (
     assign bias_val = {regs[23], regs[22], regs[21], regs[20], regs[19], regs[18], regs[17], regs[16]};
 
     assign activation_mode = regs[36][1:0];
-    assign start_inference = regs[34][0];
-    assign load_weights = regs[34][1];
-    assign output_ready = output_ready_reg;
+    assign start_inference = regs[34][0] && !inference_done;
+    assign load_weights = regs[34][1] && !weights_done;
+
 
     assign weight_written = valid_reg && write_reg && (addr_reg >= 10'h0) && (addr_reg <= 10'h7);
     assign input_written = valid_reg && write_reg && (addr_reg >= 10'h8) && (addr_reg <= 10'hF);
@@ -562,10 +564,7 @@ module ahb_subordinate_accel (
                 next_regs[34][0] = 1'b0;
                 next_regs[34][7:2] = 6'b0;
                 if (write_byte0[0]) begin
-                    if (overrun_err)
-                        next_regs[32][1] = 1'b1;
-                    else
-                        next_regs[34][0] = 1'b1;
+                    next_regs[34][0] = 1'b1;
                 end
             end
 
@@ -863,6 +862,8 @@ module ahb_subordinate_accel (
 
         if (buffer_occ_err)
             next_regs[32][0] = 1'b1;
+        if (overrun_err)
+            next_regs[32][1] = 1'b1;
         if (nan_flag)
             next_regs[33][0] = 1'b1;
         if (inf_flag)
