@@ -57,6 +57,7 @@ module ahb_subordinate_accel (
     logic align_error;
     logic busy_blocked;
     logic burst_error;
+    logic current_error;
 
     logic [7:0] write_byte0, write_byte1, write_byte2, write_byte3;
     
@@ -137,7 +138,6 @@ module ahb_subordinate_accel (
     assign start_inference = regs[34][0] && !inference_done;
     assign load_weights = regs[34][1] && !weights_done;
 
-
     assign weight_written = valid_reg && write_reg && (addr_reg >= 10'h0) && (addr_reg <= 10'h7);
     assign input_written = valid_reg && write_reg && (addr_reg >= 10'h8) && (addr_reg <= 10'hF);
     assign output_read = valid_reg && !write_reg && (addr_reg >= 10'h18) && (addr_reg <= 10'h1F);
@@ -214,7 +214,7 @@ module ahb_subordinate_accel (
         end
 
         if ((busy) && (read || write)) begin
-            if (haddr <= 10'h1F)
+            if ((haddr <= 10'h0F) || (haddr >= 10'h18 && haddr <= 10'h1F))
                 busy_blocked = 1'b1;
         end
 
@@ -860,5 +860,17 @@ module ahb_subordinate_accel (
             next_regs[32][3] = 1'b1;
     end
 
+always @(posedge clk) begin
+    if (hsel && htrans[1] &&
+        (access_error || align_error || busy_blocked || burst_error)) begin
+
+        $display("ERROR DETECTED @ t=%0t", $time);
+        $display("  haddr=%h hwrite=%b hsize=%0d htrans=%b busy=%b",
+                 haddr, hwrite, hsize, htrans, busy);
+        $display("  access=%b align=%b busyblk=%b burst=%b",
+                 access_error, align_error, busy_blocked, burst_error);
+        $display("  hresp=%b hready=%b\n", hresp, hready);
+    end
+end
 endmodule
 
