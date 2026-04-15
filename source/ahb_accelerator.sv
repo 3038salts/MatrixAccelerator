@@ -21,7 +21,7 @@ module ahb_accelerator (
     logic weight_written, input_written, output_read;
     logic start_inference;
     logic busy, weights_done, inference_done, output_ready;
-    logic buf_occ_err, overrun_err, nan_err, inf_err;
+    logic buf_occ_err, overrun_err;
 
     logic [63:0] sys_inputs, sys_bias, corrected_activations;
     logic load_weights_sys;
