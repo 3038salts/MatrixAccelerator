@@ -38,7 +38,7 @@ module tb_ahb_subordinate_accel ();
 
     logic hsel;
     logic [9:0] haddr;
-    logic [2:0] hsiaze;
+    logic [2:0] hsize;
     logic [2:0] hburst;
     logic [1:0] htrans;
     logic hwrite;
