@@ -113,8 +113,8 @@ module tb_skew_buf ();
 		i = 0;
 		j = 0;
 
-		@(negedge clk);
 		check_output(64'h0, "reset");
+		@(negedge clk);
 
 		// setting weights
 		set_tv(1'b1, weights_col8_vector, weights_col8_vector, i++, "load weights col 8");

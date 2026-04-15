@@ -85,9 +85,11 @@ module tb_activation ();
     initial begin
         n_rst = 1;
         reset_dut;
-        @(negedge clk);
         i = 0;
         j = 0;
+
+        check_output(16'b0, 1'b0, 1'b0, "reset");
+        @(negedge clk);
 
         // some negative number, ReLU
         set_tv(3'd0, 16'he796, 16'h0, 1'b0, 1'b0, i++, "negative, ReLU");

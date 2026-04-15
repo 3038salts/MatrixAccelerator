@@ -74,8 +74,8 @@ module tb_adder ();
         reset_dut;
         i = 0;
         j = 0;
-        @(negedge clk);
         check_output(16'b0, "reset");
+        @(negedge clk);
 
         // NaN addition
         set_tv(NaN, NaN, NaN, i++, "NaN + NaN");
