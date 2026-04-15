@@ -28,7 +28,7 @@ module ahb_accelerator (
     logic [2:0] sys_act_mode;
     logic outputs_unread;
 
-     ahb_subordinate ahb_sub (
+     ahb_subordinate_accel ahb_sub (
         .clk(clk),
         .n_rst(n_rst),
         .hsel(hsel),
