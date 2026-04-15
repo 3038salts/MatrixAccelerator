@@ -44,7 +44,7 @@ module controller (
     logic [4:0] drain_counter, next_drain_counter;
     logic [7:0] out_idx, next_out_idx;
     logic [7:0] output_rd_ptr, next_output_rd_ptr;
-    logic outputs_unread, next_outputs_unread;
+    logic next_outputs_unread;
     logic [7:0] saved_input_ptr, next_saved_input_ptr;
 
     // Buffers
