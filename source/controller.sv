@@ -106,14 +106,6 @@ module controller (
     logic [31:0] sram_i_lo_wdata, sram_i_hi_wdata;
     logic [31:0] sram_i_lo_rdata, sram_i_hi_rdata;
     logic [1:0] sram_i_lo_state, sram_i_hi_state;
- 
-    // Pipeline drain delay
-    // After feeding the last input, we wait this many cycles before
-    // the first valid output appears from the systolic array.
-    // Skew buffer delay (7) + pipeline depth (8) + output de-skew (7) = 22
-    // TODO: verify exact number with William
-    localparam DRAIN_CYCLES = 5'd8;
-
 
     // Bias and activation mode go straight from AHB sub to systolic array.
     assign sys_bias = bias_val;
@@ -229,7 +221,7 @@ module controller (
                 else if (load_weights_rise)
                     next_state = PRE_W;
                 else if (start_inference_rise)
-                    next_state = PRE_I;
+                    next_state = FEED_I;
             end
  
             // Weight write to SRAM (2 states)
@@ -251,7 +243,7 @@ module controller (
             // Weight pre-read from SRAM into buffer (3 states, loop 8x)
             PRE_W: next_state = PRE_W_WAIT;
             PRE_W_WAIT: begin
-                if (sram_w_lo_state == 2'd2) // ACCESS = data ready
+                if (sram_w_lo_state != 2'd1)
                     next_state = PRE_W_STORE;
             end
             PRE_W_STORE: begin
@@ -272,7 +264,7 @@ module controller (
             // Input pre-read from SRAM into buffer (3 states, loop Nx)
             PRE_I: next_state = PRE_I_WAIT;
             PRE_I_WAIT: begin
-                if (sram_i_lo_state == 2'd2)
+                if (sram_i_lo_state != 2'd1)
                     next_state = PRE_I_STORE;
             end
             PRE_I_STORE: begin
@@ -297,7 +289,7 @@ module controller (
  
             // Capture outputs one per cycle
             CAPTURE: begin
-                if (out_idx == input_ptr - 1)
+                if (out_idx == saved_input_ptr - 1)
                     next_state = DONE;
             end
  
@@ -379,9 +371,11 @@ module controller (
  
             IDLE: begin
                 busy = 1'b0;
-                // Reset row_counter so it's ready for next operation
                 next_row_counter = 4'd0;
                 next_out_idx = 4'd0;
+                if (input_written) begin
+                    next_data_buffer[input_ptr] = input_val;
+                end
             end
  
             // WR_W: Write weight_val to SRAM_W_LO and SRAM_W_HI in parallel.
@@ -419,14 +413,16 @@ module controller (
             end
 
             WR_I_WAIT: begin
-                sram_i_lo_we = 1'b1;
-                sram_i_lo_addr = {6'd0, input_ptr};
-                sram_i_lo_wdata = input_val[31:0];
-                sram_i_hi_we = 1'b1;
-                sram_i_hi_addr = {6'd0, input_ptr};
-                sram_i_hi_wdata = input_val[63:32];
-                if (sram_i_lo_state != 2'd1)
-                    next_input_ptr = input_ptr + 1;
+            sram_i_lo_we = 1'b1;
+            sram_i_lo_addr = {6'd0, input_ptr};
+            sram_i_lo_wdata = input_val[31:0];
+            sram_i_hi_we = 1'b1;
+            sram_i_hi_addr = {6'd0, input_ptr};
+            sram_i_hi_wdata = input_val[63:32];
+            if (sram_i_lo_state != 2'd1) begin
+                next_input_ptr = input_ptr + 1;
+                next_data_buffer[input_ptr] = input_val; // double cache
+            end
             end
  
             // PRE_W: Start reading weight row from SRAM.
@@ -467,16 +463,15 @@ module controller (
             SHIFT_W: begin
                 busy = 1'b1;
                 load_weights_sys = 1'b1;
-                // Transpose: take byte[row_counter] from each stored row
-                // So column becomes the new row for the systolic
-                sys_inputs = {data_buffer[7][row_counter*8 +: 8],
-                              data_buffer[6][row_counter*8 +: 8],
-                              data_buffer[5][row_counter*8 +: 8],
-                              data_buffer[4][row_counter*8 +: 8],
-                              data_buffer[3][row_counter*8 +: 8],
-                              data_buffer[2][row_counter*8 +: 8],
-                              data_buffer[1][row_counter*8 +: 8],
-                              data_buffer[0][row_counter*8 +: 8]};
+                // Transpose + reverse: feed rightmost column first
+                sys_inputs = {data_buffer[7][(7-row_counter)*8 +: 8],
+                              data_buffer[6][(7-row_counter)*8 +: 8],
+                              data_buffer[5][(7-row_counter)*8 +: 8],
+                              data_buffer[4][(7-row_counter)*8 +: 8],
+                              data_buffer[3][(7-row_counter)*8 +: 8],
+                              data_buffer[2][(7-row_counter)*8 +: 8],
+                              data_buffer[1][(7-row_counter)*8 +: 8],
+                              data_buffer[0][(7-row_counter)*8 +: 8]};
                 next_row_counter = row_counter + 1;
             end
  
@@ -524,8 +519,10 @@ module controller (
                 sys_inputs = data_buffer[row_counter];
                 next_row_counter = row_counter + 1;
                 // When we feed the last vector, load drain counter
-                if (row_counter == input_ptr - 1)
-                    next_drain_counter = DRAIN_CYCLES;
+                if (row_counter == input_ptr - 1) begin
+                    next_drain_counter = 5'd14 - {1'b0, input_ptr[3:0]};
+                    next_saved_input_ptr = input_ptr; // SAVE HERE instead of DONE
+                end
             end
  
             // PRE_DRAIN: Wait for the systolic pipeline to process.
@@ -535,6 +532,8 @@ module controller (
                 busy = 1'b1;
                 if (drain_counter != 5'd0) // prevention against underflow
                     next_drain_counter = drain_counter - 1;
+                // else
+                //     next_drain_counter = CAPTURE_WINDOW; //ADDITION
                 next_row_counter = 4'd0; // reset for CAPTURE indexing
             end
  
@@ -543,6 +542,12 @@ module controller (
             // one per cycle during the drain phase.
             CAPTURE: begin
                 busy = 1'b1;
+                // if (corrected_activations != 64'd0) begin
+                //     next_output_buffer[out_idx] = corrected_activations;
+                //     next_out_idx = out_idx + 1;
+                // end
+                // if (drain_counter != 5'd0)
+                //     next_drain_counter = drain_counter - 1;
                 next_output_buffer[out_idx] = corrected_activations;
                 next_out_idx = out_idx + 1;
             end
@@ -553,7 +558,7 @@ module controller (
             DONE: begin
                 inference_done = 1'b1;
                 next_outputs_unread = 1'b1;
-				next_saved_input_ptr = input_ptr; // save before clearing
+				// next_saved_input_ptr = input_ptr; // save before clearing
                 next_input_ptr = 4'd0;
                 next_output_rd_ptr = 4'd0;
                 next_row_counter = 4'd0;
