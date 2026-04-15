@@ -46,10 +46,17 @@ module ahb_subordinate_accel (
 
     logic [63:0] hrdata_reg, next_hrdata;
 
-    logic nan_flag, inf_flag;
+    // logic nan_flag, inf_flag, next_nan_reg, next_inf_reg;
 
-    assign nan_flag = infnan[0];
-    assign inf_flag = infnan[1];
+    // assign nan_flag = infnan[0];
+    // assign inf_flag = infnan[1];
+    
+    // always_ff @(posedge clk, negedge n_rst) begin
+    //     if (~n_rst)
+    //         {regs[10'h21][1], regs[10'h21][0]} <= 2'b0;
+    //     else
+    //         {regs[10'h21][1], regs[10'h21][0]} <= {next_inf_reg, next_nan_reg};
+    // end
 
     logic read;
     logic write;
@@ -852,10 +859,26 @@ module ahb_subordinate_accel (
             next_regs[32][0] = 1'b1;
         if (overrun_err)
             next_regs[32][1] = 1'b1;
-        if (nan_flag)
-            next_regs[33][0] = 1'b1;
-        if (inf_flag)
-            next_regs[33][1] = 1'b1;
+        // if (nan_flag)
+        //     next_regs[33][0] = 1'b1;
+        // if (inf_flag)
+        //     next_regs[33][1] = 1'b1;
+
+
+        if (regs[10'h22][0]) // if inference just started
+            next_regs[10'h21][1:0] = 2'b00; // reset to 0
+        else begin
+            // if inference is complete or otherwise
+            next_regs[10'h21][1:0] = regs[10'h21][1:0]; // retain errors 
+            if (~regs[10'h23][0] && regs[10'h21][1] == 1'b0) // if inference not complete and inf is low
+                next_regs[10'h21][1] = infnan[1]; // keep intaking inf signal
+            if (~regs[10'h23][0] && regs[10'h21][0] == 1'b0) // if inference not complete and nan is low
+                next_regs[10'h21][0] = infnan[0]; // keep intaking nan signal
+        end
+
+
+
+
         if (busy_blocked && (read || write)) 
             next_regs[32][3] = 1'b1;
     end
