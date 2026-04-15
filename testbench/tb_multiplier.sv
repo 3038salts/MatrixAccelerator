@@ -78,6 +78,7 @@ module tb_multiplier ();
 		i = 0;
 		j = 0;
 		@(negedge clk);
+		check_output(16'b0, "reset");
 
 		// NaN multiplication
 		set_tv(NaN, NaN, NaN, i++, "NaN * NaN");
@@ -100,7 +101,7 @@ module tb_multiplier ();
         set_tv(16'h8000, 16'h4000, 16'h8000, i++, "-0 * 2");
 
         // Normal Multiplication
-        set_tv(16'h3C00, 16'h3C00, 16'h3C00, i++, "110.4 * 0.6655");
+        set_tv(16'h56e6, 16'h3953, 16'h5497, i++, "110.4 * 0.6655");
         set_tv(16'h2CCA, 16'hCB57, 16'hBC65, i++, "0.0748 * -14.68"); 
         set_tv(16'h48A7, 16'h423E, 16'h4F43, i++, "9.305 * 3.121");
 		set_tv(16'h3E00, 16'h3F01, 16'h4141, i++, "1.5 * 1.751"); // rounding up
