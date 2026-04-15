@@ -80,7 +80,6 @@ module controller (
     sram1024x32_wrapper SRAM_I_LO (.clk(clk), .n_rst(n_rst), .address(sram_i_lo_addr), .read_enable(sram_i_lo_re), .write_enable(sram_i_lo_we), .write_data(sram_i_lo_wdata), .read_data(sram_i_lo_rdata), .sram_state(sram_i_lo_state));
     sram1024x32_wrapper SRAM_I_HI (.clk(clk), .n_rst(n_rst), .address(sram_i_hi_addr), .read_enable(sram_i_hi_re), .write_enable(sram_i_hi_we), .write_data(sram_i_hi_wdata), .read_data(sram_i_hi_rdata), .sram_state(sram_i_hi_state));
 
-    // Sequential
     always_ff @(posedge clk, negedge n_rst) begin
         if (!n_rst) begin
             curr_state <= IDLE;
