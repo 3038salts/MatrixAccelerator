@@ -1,53 +1,310 @@
 `timescale 1ns / 10ps
 /* verilator coverage_off */
+/* verilator coverage_off */
 
-module tb_ahb_accelerator ();
+module tb_ahb_accelerator();
 
-    localparam CLK_PERIOD = 10ns;
+	localparam CLK_PERIOD = 10ns;
+	localparam TIMEOUT = 1000;
 
-    initial begin
-        $dumpfile("waveform.vcd");
-        $dumpvars;
-    end
+	localparam BURST_SINGLE = 3'd0;
+	localparam BURST_INCR   = 3'd1;
+	localparam BURST_WRAP4  = 3'd2;
+	localparam BURST_INCR4  = 3'd3;
+	localparam BURST_WRAP8  = 3'd4;
+	localparam BURST_INCR8  = 3'd5;
+	localparam BURST_WRAP16 = 3'd6;
+	localparam BURST_INCR16 = 3'd7;
 
-    logic clk, n_rst;
+	initial begin
+		$dumpfile("waveform.vcd");
+		$dumpvars;
+	end
 
-    // clockgen
-    always begin
-        clk = 0;
-        #(CLK_PERIOD / 2.0);
-        clk = 1;
-        #(CLK_PERIOD / 2.0);
-    end
+	logic clk, n_rst;
 
-    task reset_dut;
-    begin
-        n_rst = 0;
-        @(posedge clk);
-        @(posedge clk);
-        @(negedge clk);
-        n_rst = 1;
-        @(posedge clk);
-        @(posedge clk);
-    end
-    endtask
+	// clockgen
+	always begin
+		clk = 0;
+		#(CLK_PERIOD / 2.0);
+		clk = 1;
+		#(CLK_PERIOD / 2.0);
+	end
 
-    ahb_accelerator DUT (
-        .clk(clk), .n_rst(n_rst), .hsel(hsel), .haddr(haddr), .htrans(htrans), .hburst(hburst), .hsize(hsize), .hwrite(hwrite), .hwdata(hwdata), .hrdata(hrdata), .hresp(hresp), .hready(hready)
-    );
+	task reset_dut;
+	begin
+		n_rst = 0;
+		@(posedge clk);
+		@(posedge clk);
+		@(negedge clk);
+		n_rst = 1;
+		@(negedge clk);
+		@(negedge clk);
+	end
+	endtask
 
-    ahb_model_updated #(.DATA_WIDTH(8), .ADDR_WIDTH(10)) BFM (
-        .clk(clk), .hsel(hsel). haddr(haddr), .hsize(hsize), .htrans(htrans), .hburst(hburst), .hwrite(hwrite), .hwdata(hwdata), .hrdata(hrdata), .hresp(hresp), .hready(hready)
-    );
+	logic hsel;
+	logic [9:0] haddr;
+	logic [1:0] htrans;
+	logic [1:0] hsize;
+	logic hwrite;
+	logic [63:0] hwdata;
+	logic [2:0] hburst;
+	logic [63:0] hrdata;
+	logic hresp;
+	logic hready;
 
-    initial begin
-        n_rst = 1;
+	// bus model connections
+	ahb_model_updated #(
+		.DATA_WIDTH(8),
+		.ADDR_WIDTH(10)
+	) BFM (
+		// accelerator top-level connections
+		.clk(clk),
+		.hsel(hsel),
+		.haddr(haddr),
+		.hsize(hsize),
+		.htrans(htrans),
+		.hburst(hburst),
+		.hwrite(hwrite),
+		.hwdata(hwdata),
+		.hrdata(hrdata),
+		.hresp(hresp),
+		.hready(hready)
+	);
 
-        reset_dut;
+	ahb_accelerator DUT (
+		.clk(clk),
+		.n_rst(n_rst),
+		.hsel(hsel),
+		.haddr(haddr),
+		.htrans(htrans),
+		.hburst(hburst),
+		.hsize(hsize),
+		.hwrite(hwrite),
+		.hwdata(hwdata),
+		.hrdata(hrdata),
+		.hready(hready),
+		.hresp(hresp)
+	);
 
-        $finish;
-    end
+	// Supporting Tasks
+	task reset_model;
+		BFM.reset_model();
+	endtask
+
+	// Read from a register without checking the value
+	task enqueue_poll (
+		input logic [9:0] addr,
+		input logic [1:0] size
+	);
+		logic [63:0] data [];
+		begin
+			data = new[1];
+			data[0] = {64'hXXXX};
+			//              Fields: hsel,  R/W, addr, data, exp err,         size, burst, chk prdata or not
+			BFM.enqueue_transaction(1'b1, 1'b0, addr, data,    1'b0, {1'b0, size},  3'b0,            1'b0);
+		end
+	endtask
+
+	// Read from a register until a requested value is observed
+	task poll_until (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [63:0] data
+	);
+		int iters;
+		begin
+			for (iters = 0; iters < TIMEOUT; iters++) begin
+				enqueue_poll(addr, size);
+				execute_transactions(1);
+				if(BFM.get_last_read() == data) break;
+			end
+			if (iters >= TIMEOUT) begin
+				$error("Bus polling timeout hit.");
+			end
+		end
+	endtask
+
+	// Read Transaction, verifying a specific value is read
+	task enqueue_read (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [63:0] exp_read
+	);
+		logic [63:0] data [];
+		begin
+			data = new[1];
+			data[0] = exp_read;
+			BFM.enqueue_transaction(1'b1, 1'b0, addr, data, 1'b0, {1'b0, size}, 3'b0, 1'b1);
+		end
+	endtask
+
+	// Write Transaction
+	task enqueue_write (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [63:0] wdata
+	);
+		logic [63:0] data [];
+		begin
+			data = new[1];
+			data[0] = wdata;
+			BFM.enqueue_transaction(1'b1, 1'b1, addr, data, 1'b0, {2'b0, size}, 3'b0, 1'b0);
+		end
+	endtask
+
+	// Write Transaction Intended for a different subordinate from yours
+	task enqueue_fakewrite (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [63:0] wdata
+	);
+		logic [63:0] data [];
+		begin
+			data = new[1];
+			data[0] = wdata;
+			BFM.enqueue_transaction(1'b0, 1'b1, addr, data, 1'b0, {1'b0, size}, 3'b0, 1'b0);
+		end
+	endtask
+
+	// Create a burst read of size based on the burst type.
+	// If INCR, burst size dependent on dynamic array size
+	task enqueue_burst_read (
+		input logic [9:0] base_addr,
+		input logic [1:0] size,
+		input logic [2:0] burst,
+		input logic [63:0] data []
+	);
+		BFM.enqueue_transaction(1'b1, 1'b0, base_addr, data, 1'b0, {1'b0, size}, burst, 1'b1);
+	endtask
+
+	// Create a burst write of size based on the burst type.
+	task enqueue_burst_write (
+		input logic [9:0] base_addr,
+		input logic [1:0] size,
+		input logic [2:0] burst,
+		input logic [63:0] data []
+	);
+		BFM.enqueue_transaction(1'b1, 1'b1, base_addr, data, 1'b0, {1'b0, size}, burst, 1'b1);
+	endtask
+
+	// Run n transactions, where a k-beat burst counts as k transactions.
+	task execute_transactions (
+		input int num_transactions
+	);
+		BFM.run_transactions(num_transactions);
+	endtask
+
+	// Finish the current transaction
+	task finish_transactions();
+		BFM.wait_done();
+	endtask
+
+	logic [63:0] data [];
+
+	integer i;
+
+	localparam NaN_8 = 8'h79;
+	localparam posinf_8 = 8'h78;
+	localparam neginf_8 = 8'hf8;
+
+	// 8 identical columns for inputs
+	localparam inputs_col_vector = 64'h3c_43_44_49_4a_4c_4f_50; // 1.5, 2.75, 3, 4.5, 5, 6, 7.5, 8
+
+	// weights
+	localparam weights_col1_vector = 64'h3c_3c_3c_3c_3c_3c_3c_3c; // 1.5 all
+	localparam weights_col2_vector = 64'h40_40_40_40_40_40_40_40; // 2 all
+	localparam weights_col3_vector = 64'h44_44_44_44_44_44_44_44; // 3 all
+	localparam weights_col4to7_vector = 64'h38_38_38_38_38_38_38_38; // 1 all
+	localparam weights_col8_vector = 64'h40_38_38_38_38_38_38_38; // 2 then all row !!!
+
+	// identical biases
+	localparam bias_vector = 64'hd6_d6_d6_d6_d6_d6_d6_d6; // -14 all
+
+	// expected outputs
+    localparam output_col1_vector = 64'h4a_5a_5c_62_64_67_69_6a; // 5, 20, 23, 41, 47, 59, 77, 83
+    localparam output_col2_vector = 64'h53_60_61_67_68_6a_6d_6e; // 11, 31, 35, 59, 67, 83, 107, 115
+    localparam output_col3_vector = 64'h5c_65_67_6c_6d_70_72_73; // 23, 53, 59, 95, 107, 131, 167, 179
+    localparam output_col4to7_vector = 64'h00_51_53_5c_5e_61_64_65; // 0, 9, 11, 23, 27, 35, 47, 51
+    localparam output_col8_vector = 64'h30_54_56_5e_60_62_66_67; // 0.5, 11.75, 14, 27.5, 32, 41, 54.5, 59
+
+	initial begin
+		n_rst = 1;
+		i = 0;
+		reset_model();e
+		reset_dut();
+
+		// Always put data LSB-aligned. The model will automagically move bytes to their proper position.
+
+		// write weights (addr size  wdata)
+		enqueue_write(10'h00, 2'd3, weights_col1_vector);
+		enqueue_write(10'h00, 2'd3, weights_col2_vector);
+		enqueue_write(10'h00, 2'd3, weights_col3_vector);
+		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		enqueue_write(10'h00, 2'd3, weights_col8_vector);
+
+		for (i = 0; i < 8; i++) begin
+			// write inputs (addr size  wdata)
+			enqueue_write(10'h08, 2'd3, inputs_col_vector);
+		end
+
+		// write biases (addr size  wdata)
+		enqueue_write(10'h10, 2'd3, bias_vector);
+
+		// write activation control (addr size wdata)
+		enqueue_write(10'h24, 2'd0, 64'b0); // ReLU
+
+		// send load weights signal (addr size wdata)
+		enqueue_write(10'h22, 2'd0, 64'b10);
+
+		// send start inference signal (addr size wdata)
+		enqueue_write(10'h22, 2'd0, 64'b1);
+
+		execute_transactions(20);
+		finish_transactions();
+
+		execute_transactions(1);
+		finish_transactions();
+
+
+		// check inference started (addr size exp_read)
+		enqueue_read(10'h23, 2'd0, 64'b10);
+
+		for (i = 0; i < 50; i++) begin
+			@(negedge clk);
+		end
+
+		// wait until inference done (addr size data)
+		poll_until(10'h23, 2'd0, 64'b10);
+
+		// check outputs (addr size exp_read)
+		enqueue_read(10'h18, 2'd3, output_col1_vector);
+		enqueue_read(10'h18, 2'd3, output_col2_vector);
+		enqueue_read(10'h18, 2'd3, output_col3_vector);
+		enqueue_read(10'h18, 2'd3, output_col4_vector);
+		enqueue_read(10'h18, 2'd3, output_col5_vector);
+		enqueue_read(10'h18, 2'd3, output_col6_vector);
+		enqueue_read(10'h18, 2'd3, output_col7_vector);
+		enqueue_read(10'h18, 2'd3, output_col8_vector);
+
+		execute_transactions(8);
+		finish_transactions();
+
+		
+		// Example Burst Setup - Dynamic Array Required
+		// data = new [8];
+		// data = {32'h8888_8888, 32'h7777_7777,32'h6666_6666,32'h5555_5555,32'h4444_4444,32'h3333_3333,32'h2222_2222,32'h1111_1111};
+		// enqueue_burst_read(4'hC, 1'b1, BURST_WRAP8, data);
+		// execute_transactions(10); // Burst counts as 8 transactions for 8 beats
+		// finish_transactions();
+		/****** EXAMPLE CODE ******/
+
+		$finish;
+	end
 endmodule
 
 /* verilator coverage_on */
-
