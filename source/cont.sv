@@ -418,7 +418,181 @@ module controller (
                     end
                 end
 
-                
+                STREAM_PRIME1: begin
+                    busy = 1;
+                    sram_i_lo_re = 1;
+                    sram_i_lo_addr = 10'd0;
+                    sram_i_hi_re = 1;
+                    sram_i_hi_addr = 10'd0;
+                    next_sram_rd_ptr = 8'd1;
+                end
+
+                STREAM_PRIME2: begin
+                    busy = 1;
+                    sram_i_lo_re = 1;
+                    sram_i_lo_addr = 10'd0;
+                    sram_i_hi_re = 1;
+                    sram_i_hi_addr = 10'd0;
+                    sram_w_lo_re = 1;
+                    sram_w_lo_addr = 10'd0;
+                    sram_w_hi_re = 1;
+                    sram_w_hi_addr = 10'd0;
+                    next_sram_rd_ptr = 8'd2;
+                    if (sram_i_lo_state == 2'd2)
+                        next_prefetch_reg = {sram_i_hi_rdata, sram_i_lo_rdata};
+                end
+
+                STREAM_FEED: begin
+                    busy = 1;
+                    load_weights_sys = 0;
+                    sys_inputs = prefetch_reg;
+                    next_row_counter = row_counter + 8'd1;
+
+
+                    if (row_counter[0] == 1'b0) begin
+                        if (sram_w_lo_state == 2'd2)
+                            next_prefetch_reg = {sram_w_hi_rdata, sram_w_lo_rdata};
+                    end else begin
+                        if (sram_i_lo_state == 2'd2)
+                            next_prefetch_reg = {sram_i_hi_rdata, sram_i_lo_rdata};
+                    end
+
+                    if (sram_rd_ptr < input_ptr) begin
+                        if (sram_rd_ptr[0] == 1'b0) begin
+                            sram_i_lo_re = 1;
+                            sram_i_lo_addr = {3'd0, sram_rd_ptr[7:1]};
+                            sram_i_hi_re = 1;
+                            sram_i_hi_addr = {3'd0, sram_rd_ptr[7:1]};
+                        end else begin
+                            sram_w_lo_re = 1;
+                            sram_w_lo_addr = {3'd0, sram_rd_ptr[7:1]};
+                            sram_w_hi_re = 1;
+                            sram_w_hi_addr = {3'd0, sram_rd_ptr[7:1]};
+                        end
+                        next_sram_rd_ptr = sram_rd_ptr + 8'd1;
+                    end
+
+                    if (row_counter == input_ptr - 8'd1) begin
+                        next_drain_counter = 5'd6;
+                        next_saved_input_ptr = input_ptr;
+                    end
+                end
+
+                PRE_DRAIN: begin
+                    busy = 1;
+                    if (drain_counter != 5'd0) begin
+                        next_drain_counter = drain_counter - 5'd1;
+                    end
+                    next_row_counter = 8'd0;
+                end
+
+                CAPTURE: begin
+                    busy = 1;
+                    next_output_buffer[out_idx[2:0]] = corrected_activations;
+                    next_out_idx = out_idx + 8'd1;
+                    if (out_idx == saved_input_ptr - 1) begin
+                        next_outputs_unread = 1;
+                    end
+                end
+
+
+                STREAM_CAP: begin
+                    busy = 1;
+                    
+                    if (out_idx[0] == 1'b0) begin
+                        sram_i_lo_we = 1;
+                        sram_i_lo_addr = {3'd0, out_idx[7:1]};
+                        sram_i_lo_wdata = corrected_activations[31:0];
+                        sram_i_hi_we = 1;
+                        sram_i_hi_addr = {3'd0, out_idx[7:1]};
+                        sram_i_hi_wdata = corrected_activations[63:32];
+                    end else begin
+                        sram_w_lo_we = 1;
+                        sram_w_lo_addr = {3'd0, out_idx[7:1]};
+                        sram_w_lo_wdata = corrected_activations[31:0];
+                        sram_w_hi_we = 1;
+                        sram_w_hi_addr = {3'd0, out_idx[7:1]};
+                        sram_w_hi_wdata = corrected_activations[63:32];
+                    end
+                    
+                    next_out_idx = out_idx + 8'd1;
+
+                    if (out_idx == saved_input_ptr - 1) begin
+                        next_outputs_unread = 1;
+                    end
+                end
+
+                OUT_RD: begin
+                    busy = 0;
+                    if (output_rd_ptr[0] == 1'b0) begin
+                        sram_i_lo_re = 1;
+                        sram_i_lo_addr = {3'd0, output_rd_ptr[7:1]};
+                        sram_i_hi_re = 1;
+                        sram_i_hi_addr = {3'd0, output_rd_ptr[7:1]};
+                    end else begin
+                        sram_w_lo_re = 1;
+                        sram_w_lo_addr = {3'd0, output_rd_ptr[7:1]};
+                        sram_w_hi_re = 1;
+                        sram_w_hi_addr = {3'd0, output_rd_ptr[7:1]};
+                    end
+                end
+
+                OUT_RD_WAIT: begin
+                busy = 0;
+                if (output_rd_ptr[0] == 1'b0) begin
+                    sram_i_lo_re = 1;
+                    sram_i_lo_addr = {3'd0, output_rd_ptr[7:1]};
+                    sram_i_hi_re = 1;
+                    sram_i_hi_addr = {3'd0, output_rd_ptr[7:1]};
+                    if (sram_i_lo_state == 2'd2) begin
+                        next_prefetch_reg = {sram_i_hi_rdata, sram_i_lo_rdata};
+                        next_output_rd_ptr = output_rd_ptr + 8'd1;
+                        if (output_rd_ptr == saved_input_ptr - 8'd1) begin
+                            next_outputs_unread = 1'b0;
+                        end
+                    end
+                end else begin
+                    sram_w_lo_re = 1;
+                    sram_w_lo_addr = {3'd0, output_rd_ptr[7:1]};
+                    sram_w_hi_re = 1;
+                    sram_w_hi_addr = {3'd0, output_rd_ptr[7:1]};
+                    if (sram_w_lo_state == 2'd2) begin
+                        next_prefetch_reg = {sram_w_hi_rdata, sram_w_lo_rdata};
+                        next_output_rd_ptr = output_rd_ptr + 8'd1;
+                        if (output_rd_ptr == saved_input_ptr - 8'd1) begin
+                        next_outputs_unread = 1'b0;
+                        end
+                    end
+                end
+            end
+
+            DONE: begin
+                next_input_ptr = 0;
+                next_output_rd_ptr = 0;
+                next_row_counter = 0;
+                next_out_idx = 0;
+                next_sram_rd_ptr = 0;
+                inference_done = 1;
+            end
+
+            default: next_row_counter = 8'd0;
+
+    endcase
+
+    // Errors
+    if (start_inference_rise && (outputs_unread || next_outputs_unread)) begin
+        overrun_err = 1'b1;
+    end
+    if ((weight_written || input_written) && busy) begin
+        busy_blocked_err = 1'b1;
+    end
+
+    end
+
+endmodule
+                    
+
+
 
 
 
