@@ -295,13 +295,57 @@ module tb_ahb_accelerator();
 		finish_transactions();
 
 		
-		// Example Burst Setup - Dynamic Array Required
-		// data = new [8];
-		// data = {32'h8888_8888, 32'h7777_7777,32'h6666_6666,32'h5555_5555,32'h4444_4444,32'h3333_3333,32'h2222_2222,32'h1111_1111};
-		// enqueue_burst_read(4'hC, 1'b1, BURST_WRAP8, data);
-		// execute_transactions(10); // Burst counts as 8 transactions for 8 beats
-		// finish_transactions();
-		/****** EXAMPLE CODE ******/
+		
+
+		// test 1
+		test_num = 1;
+        $display("\n--- Test %0d: 8 vectors basic ---", test_num);
+        reset_dut();
+        write_identity_weights();
+        load_weights();
+        ahb_write64(10'h10, 64'h0);
+        ahb_write8 (10'h24, 8'h02);
+		// write inputs
+        ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+        ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
+        ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
+        ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
+        ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+        ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
+        ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
+        ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
+
+		ahb_write8 (10'h22, 8'h01);
+        poll_done();
+        all_pass = 1'b1;
+
+		ahb_read64(10'h18, read_data);
+        if (read_data != 64'h3838383838383838) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h4040404040404040) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h4444444444444444) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h4848484848484848) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h3838383838383838) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h4040404040404040) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h4444444444444444) all_pass = 1'b0;
+        ahb_read64(10'h18, read_data);
+        if (read_data != 64'h4848484848484848) all_pass = 1'b0;
+
+        if (all_pass) begin 
+			$display("PASS");
+			pass_count++;
+		end
+        else begin
+			$error("FAIL"); 
+			fail_count++;
+		end
+
+
 
 		$finish;
 	end
