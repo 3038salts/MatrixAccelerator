@@ -843,6 +843,8 @@ module ahb_subordinate_accel (
             end
         end
 
+        if (busy_blocked && hsel && htrans[1])
+            next_regs[32][3] = 1'b1;
         if (buffer_occ_err)
             next_regs[32][0] = 1'b1;
         if (overrun_err)
