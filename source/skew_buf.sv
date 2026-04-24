@@ -5,7 +5,7 @@ module skew_buf (
 	input logic [63:0] inputs,
 	output logic [63:0] stag_inputs
 );
-	logic [7:0] skew [6:0][6:0], next_skew [6:0][6:0];
+	logic [7:0] skew [6:0][6:0];
 	genvar i, j;
 	generate
 		for (i = 0; i < 7; i++) begin
@@ -13,18 +13,14 @@ module skew_buf (
 				always_ff @(posedge clk, negedge n_rst) begin
 					if (~n_rst)
 						skew[i][j] <= 8'b0;
-					else
-						skew[i][j] <= next_skew[i][j];
-				end
-				always_comb begin
-					if (~load_weights) begin
+					else if (~load_weights) begin
 						if (j == 0)
-							next_skew[i][j] = inputs[(i + 1) * 8 + 7:(i + 1) * 8];
-						else // move input data to next register
-							next_skew[i][j] = skew[i][j - 1];
+							skew[i][j] <= inputs[(i + 1) * 8 + 7:(i + 1) * 8];
+						else
+							skew[i][j] <= skew[i][j - 1];
 					end
-					else // stops the skew buffer from getting weight data
-						next_skew[i][j] = skew[i][j];
+					else
+						skew[i][j] <= 8'b0;
 				end
 			end
 		end
@@ -36,4 +32,3 @@ module skew_buf (
 			stag_inputs = {skew[6][6], skew[5][5], skew[4][4], skew[3][3], skew[2][2], skew[1][1], skew[0][0], inputs[7:0]};
 	end
 endmodule
-

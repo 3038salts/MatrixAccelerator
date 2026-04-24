@@ -1,19 +1,18 @@
 onerror {resume}
 quietly WaveActivateNextPane {} 0
-add wave -noupdate /tb_ahb_accelerator/clk
-add wave -noupdate /tb_ahb_accelerator/n_rst
-add wave -noupdate /tb_ahb_accelerator/hsel
-add wave -noupdate /tb_ahb_accelerator/haddr
-add wave -noupdate /tb_ahb_accelerator/hsize
-add wave -noupdate /tb_ahb_accelerator/htrans
-add wave -noupdate /tb_ahb_accelerator/hburst
-add wave -noupdate /tb_ahb_accelerator/hwrite
-add wave -noupdate /tb_ahb_accelerator/hwdata
-add wave -noupdate /tb_ahb_accelerator/hrdata
-add wave -noupdate /tb_ahb_accelerator/hresp
-add wave -noupdate /tb_ahb_accelerator/hready
-add wave -noupdate /tb_ahb_accelerator/i
-add wave -noupdate /tb_ahb_accelerator/test_num
+add wave -noupdate -radix binary /tb_ahb_accelerator/clk
+add wave -noupdate -radix binary /tb_ahb_accelerator/n_rst
+add wave -noupdate -radix binary /tb_ahb_accelerator/hsel
+add wave -noupdate -radix hexadecimal /tb_ahb_accelerator/haddr
+add wave -noupdate -radix unsigned /tb_ahb_accelerator/hsize
+add wave -noupdate -radix unsigned /tb_ahb_accelerator/htrans
+add wave -noupdate -radix unsigned /tb_ahb_accelerator/hburst
+add wave -noupdate -radix binary /tb_ahb_accelerator/hwrite
+add wave -noupdate -radix hexadecimal /tb_ahb_accelerator/hwdata
+add wave -noupdate -radix hexadecimal /tb_ahb_accelerator/hrdata
+add wave -noupdate -radix binary /tb_ahb_accelerator/hresp
+add wave -noupdate -radix binary /tb_ahb_accelerator/hready
+add wave -noupdate -radix unsigned /tb_ahb_accelerator/i
 add wave -noupdate -divider FSM
 add wave -noupdate /tb_ahb_accelerator/DUT/ctrl/curr_state
 add wave -noupdate /tb_ahb_accelerator/DUT/ctrl/clk
@@ -83,7 +82,7 @@ add wave -noupdate /tb_ahb_accelerator/DUT/ctrl/weight_ptr
 add wave -noupdate /tb_ahb_accelerator/DUT/ctrl/input_ptr
 add wave -noupdate /tb_ahb_accelerator/DUT/ctrl/outputs_unread
 TreeUpdate [SetDefaultTree]
-WaveRestoreCursors {{Cursor 1} {17435250 ps} 0} {{Cursor 2} {15435000 ps} 0}
+WaveRestoreCursors {{Cursor 1} {17435250 ps} 0} {{Cursor 2} {3778183 ps} 0}
 quietly wave cursor active 2
 configure wave -namecolwidth 150
 configure wave -valuecolwidth 100
@@ -99,4 +98,4 @@ configure wave -griddelta 40
 configure wave -timeline 0
 configure wave -timelineunits ps
 update
-WaveRestoreZoom {0 ps} {69741 ns}
+WaveRestoreZoom {0 ps} {21829500 ps}
