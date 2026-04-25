@@ -53,6 +53,10 @@ module tb_ahb_accelerator();
 	logic [63:0] hrdata;
 	logic hresp;
 	logic hready;
+	integer test_num, pass_count, fail_count, cycle_count;
+	logic [63:0] read_data;
+	logic [7:0] status_byte;
+	logic all_pass;
 
 	// bus model connections
 	ahb_model_updated #(
@@ -196,6 +200,32 @@ module tb_ahb_accelerator();
 		BFM.run_transactions(num_transactions);
 	endtask
 
+	task enqueue_write_err (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [63:0] wdata
+	);
+		logic [63:0] data [];
+	begin
+		data = new[1];
+		data[0] = wdata;
+		BFM.enqueue_transaction(1'b1, 1'b1, addr, data, 1'b1, {1'b0, size}, 3'b0, 1'b0);
+	end
+	endtask
+
+	task enqueue_read_err (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [63:0] exp_read
+	);
+		logic [63:0] data [];
+	begin
+		data = new[1];
+		data[0] = exp_read;
+		BFM.enqueue_transaction(1'b1, 1'b0, addr, data, 1'b1, {1'b0, size}, 3'b0, 1'b1);
+	end
+	endtask
+
 	// Finish the current transaction
 	task finish_transactions();
 		BFM.wait_done();
@@ -232,7 +262,7 @@ module tb_ahb_accelerator();
 	initial begin
 		n_rst = 1;
 		i = 0;
-		reset_model();e
+		reset_model();
 		reset_dut();
 
 		// Always put data LSB-aligned. The model will automagically move bytes to their proper position.
@@ -285,10 +315,10 @@ module tb_ahb_accelerator();
 		enqueue_read(10'h18, 2'd3, output_col1_vector);
 		enqueue_read(10'h18, 2'd3, output_col2_vector);
 		enqueue_read(10'h18, 2'd3, output_col3_vector);
-		enqueue_read(10'h18, 2'd3, output_col4_vector);
-		enqueue_read(10'h18, 2'd3, output_col5_vector);
-		enqueue_read(10'h18, 2'd3, output_col6_vector);
-		enqueue_read(10'h18, 2'd3, output_col7_vector);
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
 		enqueue_read(10'h18, 2'd3, output_col8_vector);
 
 		execute_transactions(8);
@@ -299,7 +329,7 @@ module tb_ahb_accelerator();
 
 		// test 1
 		test_num = 1;
-        $display("\n--- Test %0d: 8 vectors basic ---", test_num);
+		$display("\nTEST %0d: 8 vectors basic", test_num);
         reset_dut();
         write_identity_weights();
         load_weights();
@@ -335,6 +365,112 @@ module tb_ahb_accelerator();
         if (read_data != 64'h4444444444444444) all_pass = 1'b0;
         ahb_read64(10'h18, read_data);
         if (read_data != 64'h4848484848484848) all_pass = 1'b0;
+
+		test_num = 2;
+		$display("\nTEST %0d: error register tests", test_num);
+
+		reset_model();
+		reset_dut();
+		all_pass = 1'b1;
+
+		enqueue_read(10'h20, 2'd0, 64'h0);
+		enqueue_read(10'h21, 2'd0, 64'h0);
+		execute_transactions(2); finish_transactions();
+
+		//read-only violation, write to output reg
+		enqueue_write_err(10'h18, 2'd3, 64'hDECAFBADDECAFBED);
+		execute_transactions(1); finish_transactions();
+
+		enqueue_read(10'h20, 2'd0, 64'h04);
+		execute_transactions(1); finish_transactions();
+
+		//write-only violation, read from input register
+		enqueue_read_err(10'h08, 2'd3, 64'h0);
+		execute_transactions(1); finish_transactions();
+
+		enqueue_read(10'h20, 2'd0, 64'h04);
+		execute_transactions(1); finish_transactions();
+
+		//Alignment error, halfword write to odd address
+		enqueue_write_err(10'h11, 2'd1, 64'hCAFE);
+		execute_transactions(1); finish_transactions();
+
+		enqueue_read(10'h20, 2'd0, 64'h10);
+		execute_transactions(1); finish_transactions();
+
+		test_num = 3;
+		$display("\nTEST %0d: AHB burst tests", test_num);
+
+		reset_model();
+		reset_dut();
+		all_pass = 1'b1;
+
+		//INCR4 write to bias
+        $write("INCR4 WRITE TO BIAS");
+        enqueue_write(10'h10, 2'd3, 64'h0);
+        execute_transactions(1); finish_transactions();
+
+        data = new[4];
+        data[0] = 64'hAA;
+        data[1] = 64'hBB;
+        data[2] = 64'hCC;
+        data[3] = 64'hDD;
+        enqueue_burst_write(10'h10, 2'd0, BURST_INCR4, data);
+        execute_transactions(4); finish_transactions();
+
+		enqueue_read(10'h10, 2'd3, 64'h00000000DDCCBBAA);
+		execute_transactions(1); finish_transactions();
+        
+        //burst: INCR write to bias, variable length
+        $write("VARIABLE LENGTH INCR WRITES");
+        enqueue_write(10'h10, 2'd3, 64'h0);
+        execute_transactions(1); finish_transactions();
+
+        data = new[3];
+        data[0] = 64'h11;
+        data[1] = 64'h22;
+        data[2] = 64'h33;
+        enqueue_burst_write(10'h10, 2'd0, BURST_INCR, data);
+        execute_transactions(3); finish_transactions();
+        
+		enqueue_read(10'h10, 2'd3, 64'h0000000000332211);
+		execute_transactions(1); finish_transactions();
+
+        //burst: WRAP4 write
+        $write("WRAP4 WRITE TO BIAS");
+        enqueue_write(10'h10, 2'd3, 64'h0807060504030201);
+        execute_transactions(1); finish_transactions();
+
+        data = new[4];
+        data[0] = 64'h03;
+        data[1] = 64'h04;
+        data[2] = 64'h01;
+        data[3] = 64'h02;
+        enqueue_burst_write(10'h10, 2'd0, BURST_WRAP4, data);
+        execute_transactions(4); finish_transactions(); 
+
+		enqueue_read(10'h10, 2'd3, 64'h0807060502010403);
+		execute_transactions(1); finish_transactions();
+
+        //burst: INCR8 write
+        $write("INCR8 WRITE TO BIAS");
+        enqueue_write(10'h10, 2'd3, 64'h0);
+        execute_transactions(1); finish_transactions();
+
+        data = new[8];
+        data[0] = 64'h10; 
+        data[1] = 64'h11;
+        data[2] = 64'h12;
+        data[3] = 64'h13;
+        data[4] = 64'h14;
+        data[5] = 64'h15;
+        data[6] = 64'h16;
+        data[7] = 64'h17;
+        enqueue_burst_write(10'h10, 2'd0, BURST_INCR8, data);
+        execute_transactions(8); finish_transactions(); 
+        
+		enqueue_read(10'h10, 2'd3, 64'h1716151413121110);
+		execute_transactions(1); finish_transactions();
 
         if (all_pass) begin 
 			$display("PASS");

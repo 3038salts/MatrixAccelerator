@@ -560,22 +560,9 @@ module tb_ahb_subordinate_accel ();
         data[1] = 64'h22;
         data[2] = 64'h33;
         enqueue_burst_write(10'h10, 2'd0, BURST_INCR, data);
-        execute_transactions(4); finish_transactions();
+        execute_transactions(3); finish_transactions();
         @(negedge clk);
         check_output64("INCR 3 bytes", 64'h0000000000332211, bias_val[47:0]);
-
-        //burst: WRAP4 read
-        $write("WRAP4 READ FROM BIAS");
-        enqueue_write(10'h10, 2'd3, 64'h0807060504030201);
-        execute_transactions(1); finish_transactions();
-
-        data = new[8];
-        data[0] = 64'h03;
-        data[1] = 64'h04;
-        data[2] = 64'h01;
-        data[3] = 64'h02;
-        enqueue_burst_write(10'h10, 2'd0, BURST_WRAP4, data);
-        execute_transactions(4); finish_transactions(); 
 
         //burst: INCR8 write
         $write("INCR8 WRITE TO BIAS");
