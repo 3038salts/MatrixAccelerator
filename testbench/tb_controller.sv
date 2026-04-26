@@ -146,7 +146,7 @@ module tb_controller ();
         wait(weights_done);
         load_weights = 0;
 
-        // Test 6: Inference FSM
+        // Test 6: inference FSM
         $display("Test 6: Inference FSM Flow");
         reset_dut();
         for (int i = 0; i < 4; i++) write_weight(64'h1111);
@@ -169,7 +169,7 @@ module tb_controller ();
         wait(inference_done);
         start_inference = 0;
 
-        // Test 8: Drain Counter
+        // Test 8: Drain counter
         $display("Test 8: Drain Counter Check");
         reset_dut();
         for (i = 0; i < 4; i++) write_weight(64'h1111);
@@ -181,6 +181,14 @@ module tb_controller ();
         if (DUT.drain_counter === 0) $error("Test 8 Failed");
         wait(inference_done);
         start_inference = 0;
+
+        // Test 9: Output Capture checking
+        $display("Test 9: Output Capture Check");
+        reset_dut();
+        for (i = 0; i < 4; i++) write_weight(64'h1111); trigger_load_weights();
+        for (i = 0; i < 4; i++) write_input(64'h2222);
+        trigger_inference();
+        if (outputs_unread !== 1 || DUT.output_buffer[0] !== 64'hBEEF000000000000) $error("Test 9 Failed");
 
         $finish;
 
