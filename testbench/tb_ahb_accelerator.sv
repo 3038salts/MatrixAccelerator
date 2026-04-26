@@ -231,18 +231,18 @@ module tb_ahb_accelerator();
 	endtask
 
 	task wait_for_inference_complete;
-    	logic timeout;
+		logic timeout;
    	begin
-    	timeout = 0;
-    	while (DUT.ctrl.inference_done != 1'b1) begin
-        	@(posedge clk);
-        	timeout = timeout + 1;
-        	if (timeout > 1000) begin
-            	$error("TIMEOUT waiting for inference_done");
-            	break;
-           	end
+		timeout = 0;
+		while (DUT.ctrl.inference_done != 1'b1) begin
+			@(posedge clk);
+			timeout = timeout + 1;
+			if (timeout > 1000) begin
+				$error("TIMEOUT waiting for inference_done");
+				break;
+		   	end
 		end
-       	@(posedge clk);
+	   	@(posedge clk);
 		timeout = 0;
 		while (DUT.busy == 1'b1) begin
 			@(posedge clk);
@@ -520,11 +520,11 @@ module tb_ahb_accelerator();
 	localparam bias_vector = 64'hd6_d6_d6_d6_d6_d6_d6_d6; // -14 all
 
 	// expected outputs
-    localparam output_col1_vector = 64'h4a_5a_5c_62_64_67_69_6a; // 5, 20, 23, 41, 47, 59, 77, 83
-    localparam output_col2_vector = 64'h53_60_61_67_68_6a_6d_6e; // 11, 31, 35, 59, 67, 83, 107, 115
-    localparam output_col3_vector = 64'h5c_65_67_6c_6d_70_72_73; // 23, 53, 59, 95, 107, 131, 167, 179
-    localparam output_col4to7_vector = 64'h00_51_53_5c_5e_61_64_65; // 0, 9, 11, 23, 27, 35, 47, 51
-    localparam output_col8_vector = 64'h30_54_56_5e_60_62_66_67; // 0.5, 11.75, 14, 27.5, 32, 41, 54.5, 59
+	localparam output_col1_vector = 64'h4a_5a_5c_62_64_67_69_6a; // 5, 20, 23, 41, 47, 59, 77, 83
+	localparam output_col2_vector = 64'h53_60_61_67_68_6a_6d_6e; // 11, 31, 35, 59, 67, 83, 107, 115
+	localparam output_col3_vector = 64'h5c_65_67_6c_6d_70_72_73; // 23, 53, 59, 95, 107, 131, 167, 179
+	localparam output_col4to7_vector = 64'h00_51_53_5c_5e_61_64_65; // 0, 9, 11, 23, 27, 35, 47, 51
+	localparam output_col8_vector = 64'h30_54_56_5e_60_62_66_67; // 0.5, 11.75, 14, 27.5, 32, 41, 54.5, 59
 
 	initial begin
 		n_rst = 1;
@@ -648,41 +648,49 @@ module tb_ahb_accelerator();
 		// test 1
 		test_num = 1;
 		$display("\nTEST %0d: 8 vectors basic", test_num);
-        reset_dut();
-        write_identity_weights();
-        load_weights();
-        ahb_write64(10'h10, 64'h0);
-        ahb_write8 (10'h24, 8'h02);
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8 (10'h24, 8'h02);
 		// write inputs
-        ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
-        ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
-        ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
-        ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
-        ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
-        ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
-        ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
-        ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
+		ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+		ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
+		ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
+		ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
+		ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+		ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
+		ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
+		ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
 
 		ahb_write8 (10'h22, 8'h01);
-        poll_done();
-        all_pass = 1'b1;
+		poll_done();
+		all_pass = 1'b1;
 
 		ahb_read64(10'h18, read_data);
-        if (read_data != 64'h3838383838383838) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h4040404040404040) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h4444444444444444) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h4848484848484848) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h3838383838383838) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h4040404040404040) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h4444444444444444) all_pass = 1'b0;
-        ahb_read64(10'h18, read_data);
-        if (read_data != 64'h4848484848484848) all_pass = 1'b0;
+		if (read_data != 64'h3838383838383838)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4040404040404040)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4444444444444444)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4848484848484848)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h3838383838383838)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4040404040404040)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4444444444444444)
+			all_pass = 1'b0;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4848484848484848)
+			all_pass = 1'b0;
 
 		test_num = 2;
 		$display("\nTEST %0d: error register tests", test_num);
@@ -729,69 +737,69 @@ module tb_ahb_accelerator();
 		all_pass = 1'b1;
 
 		//INCR4 write to bias
-        $write("INCR4 WRITE TO BIAS");
-        enqueue_write(10'h10, 2'd3, 64'h0);
-        execute_transactions(1); finish_transactions();
+		$write("INCR4 WRITE TO BIAS\n");
+		enqueue_write(10'h10, 2'd3, 64'h0);
+		execute_transactions(1); finish_transactions();
 
-        data = new[4];
-        data[0] = 64'hAA;
-        data[1] = 64'hBB;
-        data[2] = 64'hCC;
-        data[3] = 64'hDD;
-        enqueue_burst_write(10'h10, 2'd0, BURST_INCR4, data);
-        execute_transactions(4); finish_transactions();
+		data = new[4];
+		data[0] = 64'hAA;
+		data[1] = 64'hBB;
+		data[2] = 64'hCC;
+		data[3] = 64'hDD;
+		enqueue_burst_write(10'h10, 2'd0, BURST_INCR4, data);
+		execute_transactions(4); finish_transactions();
 
 		enqueue_read(10'h10, 2'd3, 64'h00000000DDCCBBAA);
 		execute_transactions(1); finish_transactions();
-        
-        //burst: INCR write to bias, variable length
-        $write("VARIABLE LENGTH INCR WRITES");
-        enqueue_write(10'h10, 2'd3, 64'h0);
-        execute_transactions(1); finish_transactions();
+		
+		//burst: INCR write to bias, variable length
+		$write("VARIABLE LENGTH INCR WRITES\n");
+		enqueue_write(10'h10, 2'd3, 64'h0);
+		execute_transactions(1); finish_transactions();
 
-        data = new[3];
-        data[0] = 64'h11;
-        data[1] = 64'h22;
-        data[2] = 64'h33;
-        enqueue_burst_write(10'h10, 2'd0, BURST_INCR, data);
-        execute_transactions(3); finish_transactions();
-        
+		data = new[3];
+		data[0] = 64'h11;
+		data[1] = 64'h22;
+		data[2] = 64'h33;
+		enqueue_burst_write(10'h10, 2'd0, BURST_INCR, data);
+		execute_transactions(3); finish_transactions();
+		
 		enqueue_read(10'h10, 2'd3, 64'h0000000000332211);
 		execute_transactions(1); finish_transactions();
 
-        //burst: WRAP4 write
-        $write("WRAP4 WRITE TO BIAS");
-        enqueue_write(10'h10, 2'd3, 64'h0807060504030201);
-        execute_transactions(1); finish_transactions();
+		//burst: WRAP4 write
+		$write("WRAP4 WRITE TO BIAS\n");
+		enqueue_write(10'h10, 2'd3, 64'h0807060504030201);
+		execute_transactions(1); finish_transactions();
 
-        data = new[4];
-        data[0] = 64'h03;
-        data[1] = 64'h04;
-        data[2] = 64'h01;
-        data[3] = 64'h02;
-        enqueue_burst_write(10'h10, 2'd0, BURST_WRAP4, data);
-        execute_transactions(4); finish_transactions(); 
+		data = new[4];
+		data[0] = 64'h03;
+		data[1] = 64'h04;
+		data[2] = 64'h01;
+		data[3] = 64'h02;
+		enqueue_burst_write(10'h10, 2'd0, BURST_WRAP4, data);
+		execute_transactions(4); finish_transactions(); 
 
 		enqueue_read(10'h10, 2'd3, 64'h0807060502010403);
 		execute_transactions(1); finish_transactions();
 
-        //burst: INCR8 write
-        $write("INCR8 WRITE TO BIAS");
-        enqueue_write(10'h10, 2'd3, 64'h0);
-        execute_transactions(1); finish_transactions();
+		//burst: INCR8 write
+		$write("INCR8 WRITE TO BIAS\n");
+		enqueue_write(10'h10, 2'd3, 64'h0);
+		execute_transactions(1); finish_transactions();
 
-        data = new[8];
-        data[0] = 64'h10; 
-        data[1] = 64'h11;
-        data[2] = 64'h12;
-        data[3] = 64'h13;
-        data[4] = 64'h14;
-        data[5] = 64'h15;
-        data[6] = 64'h16;
-        data[7] = 64'h17;
-        enqueue_burst_write(10'h10, 2'd0, BURST_INCR8, data);
-        execute_transactions(8); finish_transactions(); 
-        
+		data = new[8];
+		data[0] = 64'h10; 
+		data[1] = 64'h11;
+		data[2] = 64'h12;
+		data[3] = 64'h13;
+		data[4] = 64'h14;
+		data[5] = 64'h15;
+		data[6] = 64'h16;
+		data[7] = 64'h17;
+		enqueue_burst_write(10'h10, 2'd0, BURST_INCR8, data);
+		execute_transactions(8); finish_transactions(); 
+		
 		enqueue_read(10'h10, 2'd3, 64'h1716151413121110);
 		execute_transactions(1); finish_transactions();
 
@@ -867,16 +875,61 @@ module tb_ahb_accelerator();
 		if (read_data != 64'h5050505050505050)
 			all_pass = 1'b0;
 		$display("out[7]=%h (exp %h)", read_data, 64'h5050505050505050);
-		if (all_pass) begin $display("pass"); pass_count++; end
-		else          begin $error("fail");  fail_count++; end
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
+
+		test_num = 6;
+		$display("\ntest %0d: inference latency <= 55 cycles", test_num);
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8 (10'h24, 8'h02);
+		for (i = 0; i < 8; i++)
+			ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+		@(negedge clk);
+		begin : timing_block
+			logic [63:0] d[];
+			d = new[1]; d[0] = {56'd0, 8'h01};
+			BFM.enqueue_transaction(1'b1, 1'b1, 10'h22, d, 1'b0, 3'd0, 3'd0, 1'b0);
+			BFM.run_transactions(1);
+			BFM.wait_done();
+		end
+		begin
+			integer timeout;
+			timeout = 0;
+			while (DUT.ctrl.start_inference != 1'b1) begin
+				@(posedge clk);
+				timeout++;
+				if (timeout > 1000) begin
+					$error("TIMEOUT waiting for start_inference");
+					break;
+				end
+			end
+		end
+		@(posedge clk);
+		@(posedge clk);
+		cycle_count = 0;
+		while (!DUT.ctrl.inference_done) begin
+			@(posedge clk);
+			cycle_count++;
+			if (cycle_count > 300) begin $error("inference never completed"); break; end
+		end
+		$display("Inference latency = %0d cycles", cycle_count);
+		if (cycle_count <= 55) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail: exceeded 55 cycle budget"); fail_count++; end
 
 
 
-        if (all_pass) begin 
+		if (all_pass) begin 
 			$display("PASS");
 			pass_count++;
 		end
-        else begin
+		else begin
 			$error("FAIL"); 
 			fail_count++;
 		end
