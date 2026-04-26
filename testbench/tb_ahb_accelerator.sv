@@ -1,6 +1,5 @@
 `timescale 1ns / 10ps
 /* verilator coverage_off */
-/* verilator coverage_off */
 
 module tb_ahb_accelerator();
 
@@ -231,6 +230,274 @@ module tb_ahb_accelerator();
 		BFM.wait_done();
 	endtask
 
+	task wait_for_inference_complete;
+    	logic timeout;
+   	begin
+    	timeout = 0;
+    	while (DUT.ctrl.inference_done != 1'b1) begin
+        	@(posedge clk);
+        	timeout = timeout + 1;
+        	if (timeout > 1000) begin
+            	$error("TIMEOUT waiting for inference_done");
+            	break;
+           	end
+		end
+       	@(posedge clk);
+		timeout = 0;
+		while (DUT.busy == 1'b1) begin
+			@(posedge clk);
+			timeout = timeout + 1;
+			if (timeout > 1000) begin
+				$error("TIMEOUT waiting for busy to de-assert");
+				break;
+			end
+		end
+		@(posedge clk);
+	end
+   	endtask
+
+	task ahb_write64 (
+		input logic [9:0] addr,
+		input logic [63:0] data
+	);
+		logic [63:0] d[];
+		integer timeout;
+	begin
+		d = new[1];
+		d[0] = data;
+		BFM.enqueue_transaction(1'b1, 1'b1, addr, d, 1'b0, 3'd3, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		timeout = 0;
+		while (DUT.ctrl.curr_state != DUT.ctrl.IDLE) begin
+			@(posedge clk);
+			timeout = timeout + 1;
+			if (timeout > 1000) begin
+				$error("TIMEOUT waiting for controller IDLE");
+				break;
+			end
+		end
+		@(posedge clk);
+	end
+	endtask
+
+	task ahb_write8 (
+		input logic [9:0] addr,
+		input logic [7:0] data
+	);
+		logic [63:0] d[];
+	begin
+		d = new[1];
+		d[0] = {56'd0, data};
+		BFM.enqueue_transaction(1'b1, 1'b1, addr, d, 1'b0, 3'd0, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+	end
+	endtask
+
+	task wait_not_busy;
+		input logic [7:0] status;
+		input logic timeout;
+	begin
+		timeout = 1'b0;
+		status = 8'hFF;
+		while (status[1]) begin
+			ahb_read8(10'h23, status);
+			timeout = timeout + 1;
+			if (timeout > 1000) begin
+				$error("TIMEOUT waiting for busy=0");
+				break;
+			end
+		end
+	end
+	endtask
+
+	task ahb_read64 (
+		input logic [9:0] addr,
+		output logic [63:0] data
+	);
+		logic [63:0] d[];
+	begin
+		d = new[1];
+		d[0] = 64'd0;
+		BFM.enqueue_transaction(1'b1, 1'b0, addr, d, 1'b0, 3'd3, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		data = BFM.get_last_read();
+	end
+	endtask
+
+	task ahb_read8 (
+		input logic [9:0] addr,
+		output logic [7:0] data
+	);
+		logic [63:0] d[];
+		logic [63:0] full;
+	begin
+		d = new[1];
+		d[0] = 64'd0;
+		BFM.enqueue_transaction(1'b1, 1'b0, addr, d, 1'b0, 3'd0, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		full = BFM.get_last_read();
+		data = full[addr[2:0] * 8 +: 8];
+	end
+	endtask
+
+	task ahb_write_raw (
+		input logic [9:0] addr,
+		input logic [63:0] data,
+		input logic [2:0] size
+	);
+		logic [63:0] d[];
+	begin
+		d = new[1];
+		d[0] = data;
+		BFM.enqueue_transaction(1'b1, 1'b1, addr, d, 1'b0, size, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		repeat (4) @(posedge clk);
+	end
+	endtask
+
+	task ahb_read_raw (
+		input logic [9:0] addr,
+		output logic [63:0] data,
+		input logic [2:0] size
+	);
+		logic [63:0] d[];
+	begin
+		d = new[1];
+		d[0] = 64'd0;
+		BFM.enqueue_transaction(1'b1, 1'b0, addr, d, 1'b0, size, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		data = BFM.get_last_read();
+		repeat (4) @(posedge clk);
+	end
+	endtask
+
+	task ahb_write_raw_err (
+		input logic [9:0] addr,
+		input logic [63:0] data,
+		input logic [2:0] size
+	);
+		logic [63:0] d[];
+	begin
+		d = new[1];
+		d[0] = data;
+		BFM.enqueue_transaction(1'b1, 1'b1, addr, d, 1'b1, size, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		repeat (4) @(posedge clk);
+	end
+	endtask
+
+	task ahb_read_raw_err (
+		input logic [9:0] addr,
+		output logic [63:0] data,
+		input logic [2:0] size
+	);
+		logic [63:0] d[];
+	begin
+		d = new[1];
+		d[0] = 64'd0;
+		BFM.enqueue_transaction(1'b1, 1'b0, addr, d, 1'b1, size, 3'd0, 1'b0);
+		BFM.run_transactions(1);
+		BFM.wait_done();
+		data = BFM.get_last_read();
+		repeat (4) @(posedge clk);
+	end
+	endtask
+
+	task write_identity_weights;
+	begin
+		ahb_write64(10'h00, {8'h00,8'h00,8'h00,8'h00,8'h00,8'h00,8'h00,8'h38});
+		ahb_write64(10'h00, {8'h00,8'h00,8'h00,8'h00,8'h00,8'h00,8'h38,8'h00});
+		ahb_write64(10'h00, {8'h00,8'h00,8'h00,8'h00,8'h00,8'h38,8'h00,8'h00});
+		ahb_write64(10'h00, {8'h00,8'h00,8'h00,8'h00,8'h38,8'h00,8'h00,8'h00});
+		ahb_write64(10'h00, {8'h00,8'h00,8'h00,8'h38,8'h00,8'h00,8'h00,8'h00});
+		ahb_write64(10'h00, {8'h00,8'h00,8'h38,8'h00,8'h00,8'h00,8'h00,8'h00});
+		ahb_write64(10'h00, {8'h00,8'h38,8'h00,8'h00,8'h00,8'h00,8'h00,8'h00});
+		ahb_write64(10'h00, {8'h38,8'h00,8'h00,8'h00,8'h00,8'h00,8'h00,8'h00});
+	end
+	endtask
+
+	task load_weights;
+	begin
+		ahb_write8(10'h22, 8'h02);
+		poll_not_busy();
+	end
+	endtask
+
+	task poll_not_busy;
+		logic [7:0] status;
+		logic timeout;
+	begin
+		timeout = 0;
+		status = 8'hFF;
+		while (status[1]) begin
+			ahb_read8(10'h23, status);
+			timeout++;
+			if (timeout > 1000) begin
+				$error("TIMEOUT waiting for busy=0");
+				break;
+			end
+		end
+	end
+	endtask
+
+	task poll_done;
+		logic [7:0] status;
+		logic timeout;
+	begin
+		timeout = 0;
+		status = 8'h00;
+		while (!status[0]) begin
+			ahb_read8(10'h23, status);
+			timeout++;
+			if (timeout > 500) break;
+		end
+	end
+	endtask
+
+	task poll_done_long;
+		logic [7:0] status;
+		logic timeout;
+	begin
+		timeout = 0;
+		status = 8'h00;
+		while (!status[0]) begin
+			ahb_read8(10'h23, status);
+			timeout++;
+			if (timeout > 5000) break;
+		end
+	end
+	endtask
+
+	task poll_until_byte (
+		input logic [9:0] addr,
+		input logic [1:0] size,
+		input logic [7:0] exp_byte
+	);
+		integer iters;
+		logic [63:0] data;
+		logic [7:0] byte_val;
+		begin
+			for (iters = 0; iters < TIMEOUT; iters++) begin
+				enqueue_poll(addr, size);
+				execute_transactions(1);
+				data = BFM.get_last_read();
+				byte_val = (data >> (8 * addr[2:0])) & 8'hFF;
+				if (byte_val == exp_byte) break;
+			end
+			if (iters >= TIMEOUT) begin
+				$error("Byte poll timeout at addr %h. Expected %h, got %h",
+					addr, exp_byte, byte_val);
+			end
+		end
+	endtask
+
 	logic [63:0] data [];
 
 	integer i;
@@ -269,62 +536,113 @@ module tb_ahb_accelerator();
 
 		// write weights (addr size  wdata)
 		enqueue_write(10'h00, 2'd3, weights_col1_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col2_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col3_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
 		enqueue_write(10'h00, 2'd3, weights_col8_vector);
+		execute_transactions(1);
+		finish_transactions();
+		repeat(10) @(negedge clk);
+
+		// send load weights signal (addr size wdata)
+		enqueue_write(10'h22, 2'd0, 64'b10);
+		execute_transactions(1);
+		finish_transactions();
+
+		poll_until(10'h23, 2'd0, 64'b0);
+
 
 		for (i = 0; i < 8; i++) begin
 			// write inputs (addr size  wdata)
 			enqueue_write(10'h08, 2'd3, inputs_col_vector);
+			execute_transactions(1);
+			finish_transactions();
+			repeat(10) @(negedge clk);
 		end
 
 		// write biases (addr size  wdata)
 		enqueue_write(10'h10, 2'd3, bias_vector);
+		execute_transactions(1);
+		finish_transactions();
 
 		// write activation control (addr size wdata)
 		enqueue_write(10'h24, 2'd0, 64'b0); // ReLU
-
-		// send load weights signal (addr size wdata)
-		enqueue_write(10'h22, 2'd0, 64'b10);
+		execute_transactions(1);
+		finish_transactions();
 
 		// send start inference signal (addr size wdata)
 		enqueue_write(10'h22, 2'd0, 64'b1);
-
-		execute_transactions(20);
-		finish_transactions();
-
 		execute_transactions(1);
 		finish_transactions();
 
 
-		// check inference started (addr size exp_read)
+
+		for (i = 0; i < 10; i++) begin
+			@(negedge clk);
+		end
+
+		check inference started (addr size exp_read)
 		enqueue_read(10'h23, 2'd0, 64'b10);
+
+		execute_transactions(1);
+		finish_transactions();
 
 		for (i = 0; i < 50; i++) begin
 			@(negedge clk);
 		end
 
-		// wait until inference done (addr size data)
-		poll_until(10'h23, 2'd0, 64'b10);
+		wait until inference done (addr size data)
+		poll_until_byte(10'h23, 2'd0, 8'h01); // inference done bit
 
-		// check outputs (addr size exp_read)
+		check outputs (addr size exp_read)
 		enqueue_read(10'h18, 2'd3, output_col1_vector);
-		enqueue_read(10'h18, 2'd3, output_col2_vector);
-		enqueue_read(10'h18, 2'd3, output_col3_vector);
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		enqueue_read(10'h18, 2'd3, output_col8_vector);
-
-		execute_transactions(8);
+		execute_transactions(1);
 		finish_transactions();
-
-		
+		enqueue_read(10'h18, 2'd3, output_col2_vector);
+		execute_transactions(1);
+		finish_transactions();
+		enqueue_read(10'h18, 2'd3, output_col3_vector);
+		execute_transactions(1);
+		finish_transactions();
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
+		execute_transactions(1);
+		finish_transactions();
+		enqueue_read(10'h18, 2'd3, output_col8_vector);
+		execute_transactions(1);
+		finish_transactions();
 		
 
 		// test 1
@@ -471,6 +789,83 @@ module tb_ahb_accelerator();
         
 		enqueue_read(10'h10, 2'd3, 64'h1716151413121110);
 		execute_transactions(1); finish_transactions();
+
+		test_num = 4;
+		$display("\ntest %0d: load 8 weights", test_num);
+		reset_dut();
+		for (i = 0; i < 8; i++)
+			ahb_write64(10'h00, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8(10'h24, 8'h02);
+		ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+		ahb_write8(10'h22, 8'h01);
+		poll_done();
+		ahb_read64(10'h18, read_data);
+		$display("output=%h (exp %h = 16.0)", read_data, 64'h5858585858585858);
+		if (read_data == 64'h5858585858585858) begin
+			$display("pass");
+			pass_count++; 
+		end
+		else begin
+			$error("fail");
+			fail_count++;
+		end
+
+		test_num = 5;
+		$display("\ntest %0d: 8 different input vectors", test_num);
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8 (10'h24, 8'h02);
+		ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+		ahb_write64(10'h08, {8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40,8'h40});
+		ahb_write64(10'h08, {8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44,8'h44});
+		ahb_write64(10'h08, {8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48,8'h48});
+		ahb_write64(10'h08, {8'h4A,8'h4A,8'h4A,8'h4A,8'h4A,8'h4A,8'h4A,8'h4A});
+		ahb_write64(10'h08, {8'h4C,8'h4C,8'h4C,8'h4C,8'h4C,8'h4C,8'h4C,8'h4C});
+		ahb_write64(10'h08, {8'h4E,8'h4E,8'h4E,8'h4E,8'h4E,8'h4E,8'h4E,8'h4E});
+		ahb_write64(10'h08, {8'h50,8'h50,8'h50,8'h50,8'h50,8'h50,8'h50,8'h50});
+		ahb_write8 (10'h22, 8'h01);
+		poll_done();
+		all_pass = 1'b1;
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h3838383838383838)
+			all_pass = 1'b0;
+		$display("out[0]=%h (exp %h)", read_data, 64'h3838383838383838);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4040404040404040)
+			all_pass = 1'b0;
+		$display("out[1]=%h (exp %h)", read_data, 64'h4040404040404040);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4444444444444444)
+			all_pass = 1'b0;
+		$display("out[2]=%h (exp %h)", read_data, 64'h4444444444444444);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4848484848484848)
+			all_pass = 1'b0;
+		$display("out[3]=%h (exp %h)", read_data, 64'h4848484848484848);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4a4a4a4a4a4a4a4a)
+			all_pass = 1'b0;
+		$display("out[4]=%h (exp %h)", read_data, 64'h4a4a4a4a4a4a4a4a);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4c4c4c4c4c4c4c4c)
+			all_pass = 1'b0;
+		$display("out[5]=%h (exp %h)", read_data, 64'h4c4c4c4c4c4c4c4c);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h4e4e4e4e4e4e4e4e)
+			all_pass = 1'b0;
+		$display("out[6]=%h (exp %h)", read_data, 64'h4e4e4e4e4e4e4e4e);
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h5050505050505050)
+			all_pass = 1'b0;
+		$display("out[7]=%h (exp %h)", read_data, 64'h5050505050505050);
+		if (all_pass) begin $display("pass"); pass_count++; end
+		else          begin $error("fail");  fail_count++; end
+
+
 
         if (all_pass) begin 
 			$display("PASS");

@@ -78,7 +78,7 @@ module controller (
     logic [31:0] sram_w_lo_rdata, sram_w_hi_rdata, sram_i_lo_rdata, sram_i_hi_rdata;
     logic [1:0] sram_w_lo_state, sram_w_hi_state, sram_i_lo_state, sram_i_hi_state;
 
-    integer i;
+    integer i, j, k;
 
     assign sys_bias = bias_val;
     assign load_weights_rise = load_weights & ~ load_weights_prev;
@@ -113,9 +113,9 @@ module controller (
             prefetch_reg <= 0;
             overrun_err_reg <= 0;
 
-            for (i = 0; i < 8; i ++) begin
-                data_buffer[i] <= 0;
-                output_buffer[i] <= 0;
+            for (j = 0; j < 8; j++) begin
+                data_buffer[j] <= 0;
+                output_buffer[j] <= 0;
             end
 
         end else begin
@@ -279,9 +279,9 @@ module controller (
     next_prefetch_reg = prefetch_reg;
     next_sram_rd_ptr = sram_rd_ptr;
 
-    for (i = 0; i < 8; i++) begin
-        next_data_buffer[i] = data_buffer[i];
-        next_output_buffer[i] = output_buffer[i];
+    for (k = 0; k < 8; k++) begin
+        next_data_buffer[k] = data_buffer[k];
+        next_output_buffer[k] = output_buffer[k];
     end
 
     if (output_read && saved_input_ptr <= 8'd8) begin
