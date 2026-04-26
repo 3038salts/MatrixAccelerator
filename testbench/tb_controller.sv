@@ -190,6 +190,24 @@ module tb_controller ();
         trigger_inference();
         if (outputs_unread !== 1 || DUT.output_buffer[0] !== 64'hBEEF000000000000) $error("Test 9 Failed");
 
+
+        // Test 10: 55 Cycle
+        $display("Test 10: Cycles");
+        reset_dut();
+        for (i = 0; i < 8; i++) write_weight(64'h1111);
+        trigger_load_weights();
+        for (i = 0; i < 8; i++) write_input(64'h2222);
+        @(posedge clk);
+        start_inference = 1;
+        cycle_count = 0;
+        while (!inference_done) begin
+            @(posedge clk);
+            cycle_count++;
+        end
+        start_inference = 0;
+        if (cycle_count > 55) $error("Test 10 Failed (Took %0d cycles)", cycle_count);
+
+
         $finish;
 
         end
