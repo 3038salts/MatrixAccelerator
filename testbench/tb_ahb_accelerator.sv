@@ -605,7 +605,7 @@ module tb_ahb_accelerator();
 			@(negedge clk);
 		end
 
-		check inference started (addr size exp_read)
+		//check inference started (addr size exp_read)
 		enqueue_read(10'h23, 2'd0, 64'b10);
 
 		execute_transactions(1);
@@ -615,10 +615,10 @@ module tb_ahb_accelerator();
 			@(negedge clk);
 		end
 
-		wait until inference done (addr size data)
+		//wait until inference done (addr size data)
 		poll_until_byte(10'h23, 2'd0, 8'h01); // inference done bit
 
-		check outputs (addr size exp_read)
+		//check outputs (addr size exp_read)
 		enqueue_read(10'h18, 2'd3, output_col1_vector);
 		execute_transactions(1);
 		finish_transactions();
@@ -691,30 +691,35 @@ module tb_ahb_accelerator();
 		reset_dut();
 		all_pass = 1'b1;
 
-		enqueue_read(10'h20, 2'd0, 64'h0);
-		enqueue_read(10'h21, 2'd0, 64'h0);
-		execute_transactions(2); finish_transactions();
+		ahb_read64(10'h20, read_data);
+		if (read_data[7:0] != 8'h00)
+			all_pass = 1'b0;
 
-		//read-only violation, write to output reg
-		enqueue_write_err(10'h18, 2'd3, 64'hDECAFBADDECAFBED);
-		execute_transactions(1); finish_transactions();
+		ahb_read8(10'h21, status_byte);
+		if (status_byte != 8'h00)
+			all_pass = 1'b0;
+		
+		ahb_write_raw_err(10'h18, 64'hDECAFBADDECAFBED, 3'd3);
 
-		enqueue_read(10'h20, 2'd0, 64'h04);
-		execute_transactions(1); finish_transactions();
+		ahb_read64(10'h18, read_data);
+		if (read_data != 64'h0)
+			all_pass = 1'b0;
+		
+		//write-only violation
+		ahb_write64(10'h08, 64'hCAFECAFECAFECAFE);
 
-		//write-only violation, read from input register
-		enqueue_read_err(10'h08, 2'd3, 64'h0);
-		execute_transactions(1); finish_transactions();
+		ahb_read_raw_err(10'h08, read_data, 3'd3);
+		if (read_data != 64'h0)
+			all_pass = 1'b0;
+		
+		//alignment error, halfword write to bias address (odd)
+		ahb_write64(10'h10, 64'h3838383838383838);
 
-		enqueue_read(10'h20, 2'd0, 64'h04);
-		execute_transactions(1); finish_transactions();
+		ahb_write_raw_err(10'h11, 64'hCAFE, 3'd1);
 
-		//Alignment error, halfword write to odd address
-		enqueue_write_err(10'h11, 2'd1, 64'hCAFE);
-		execute_transactions(1); finish_transactions();
-
-		enqueue_read(10'h20, 2'd0, 64'h10);
-		execute_transactions(1); finish_transactions();
+		ahb_read64(10'h10, read_data);
+		if (read_data != 6'h3838383838383838)
+			all_pass = 1'b0;
 
 		test_num = 3;
 		$display("\nTEST %0d: AHB burst tests", test_num);
