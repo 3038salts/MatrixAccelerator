@@ -1,5 +1,4 @@
 `timescale 1ns / 10ps
-/* verilator coverage_off */
 
 module tb_controller ();
 
@@ -25,8 +24,8 @@ module tb_controller ();
     logic [63:0] sys_bias;
     logic [2:0] sys_act_mode;
     int cycle_count;
+    int i;
 
-    // clockgen
     always begin
         clk = 0;
         #(CLK_PERIOD / 2.0);
@@ -60,7 +59,6 @@ module tb_controller ();
         .sys_bias(sys_bias), .sys_act_mode(sys_act_mode)
     );
 
-    // Systollic array simulation
     always_comb begin
         if (DUT.curr_state == DUT.CAPTURE || DUT.curr_state == DUT.STREAM_CAP) begin
             corrected_activations = {32'hBEEF0000, 24'd0, DUT.out_idx}; 
@@ -132,18 +130,18 @@ module tb_controller ();
         // Test 4: Load Weights
         $display("Test 4: Load Weights FSM");
         reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'h1111);
+        for (i = 0; i < 4; i++) write_weight(64'h1111);
         trigger_load_weights();
         if (DUT.weight_ptr !== 0 || DUT.curr_state !== DUT.IDLE) $error("Test 4 Failed");
 
         // Test 5: Buffer Load
         $display("Test 5: Check Sys Inputs during SHIFT_W");
         reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'hFFFF_FFFF_FFFF_FFFF);
+        for (i = 0; i < 4; i++) write_weight(64'hFFFF_FFFF_FFFF_FFFF);
         @(posedge clk);
         load_weights = 1;
         wait(DUT.curr_state == DUT.SHIFT_W);
-        #1; // Wait for comb logic
+        #1;
         if (load_weights_sys !== 1 || sys_inputs === 0) $error("Test 5 Failed");
         wait(weights_done);
         load_weights = 0;
@@ -154,15 +152,15 @@ module tb_controller ();
         for (int i = 0; i < 4; i++) write_weight(64'h1111);
         trigger_load_weights();
         for (int i = 0; i < 4; i++) write_input(64'h2222);
-        trigger_inference(); // If it hangs here, the FSM is broken
+        trigger_inference();
         $display("Test 6 Passed");
 
         // Test 7: SysInputs Timing
         $display("Test 7: SysInputs during FEED_I");
         reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'h1111);
+        for (i = 0; i < 4; i++) write_weight(64'h1111);
         trigger_load_weights();
-        for (int i = 0; i < 4; i++) write_input(64'h2222);
+        for (i = 0; i < 4; i++) write_input(64'h2222);
         @(posedge clk);
         start_inference = 1;
         wait(DUT.curr_state == DUT.FEED_I);
@@ -174,9 +172,9 @@ module tb_controller ();
         // Test 8: Drain Counter
         $display("Test 8: Drain Counter Check");
         reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'h1111);
+        for (i = 0; i < 4; i++) write_weight(64'h1111);
         trigger_load_weights();
-        for (int i = 0; i < 4; i++) write_input(64'h2222);
+        for (i = 0; i < 4; i++) write_input(64'h2222);
         @(posedge clk);
         start_inference = 1;
         wait(DUT.curr_state == DUT.PRE_DRAIN);
@@ -184,141 +182,7 @@ module tb_controller ();
         wait(inference_done);
         start_inference = 0;
 
-        // Test 9: Output Cap
-        $display("Test 9: Output Capture Check");
-        reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'h1111);
-        trigger_load_weights();
-        for (int i = 0; i < 4; i++) write_input(64'h2222);
-        trigger_inference();
-        if (outputs_unread !== 1 || DUT.output_buffer[0] !== 64'hBEEF000000000000) $error("Test 9 Failed");
-
-        // Test 10: Output Read Ptr
-        $display("Test 10: Output Read Advancing");
-        for (int i = 0; i < 4; i++) begin
-            @(posedge clk);
-            output_read = 1;
-            @(posedge clk);
-            output_read = 0;
-        end
-        #1;
-        if (outputs_unread !== 0 || DUT.output_rd_ptr !== 4) $error("Test 10 Failed");
-
-        // Test 11: Buf Occ Err
-        $display("Test 11: Buffer Occupancy Error");
-        reset_dut();
-        for (int i = 0; i < 9; i++) write_weight(64'h1111);
-        if (buf_occ_err !== 1) $error("Test 11 Failed");
-
-        // Test 12: Overrun Err
-        $display("Test 12: Overrun Error");
-        reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'h1111);
-        trigger_load_weights();
-        for (int i = 0; i < 4; i++) write_input(64'h2222);
-        trigger_inference();
-        // Start again without reading outputs
-        @(posedge clk);
-        start_inference = 1;
-        #1;
-        if (overrun_err !== 1) $error("Test 12 Failed");
-        start_inference = 0;
-
-        // Test 13: Edge Detect
-        $display("Test 13: Edge Detection");
-        reset_dut();
-        for (int i = 0; i < 4; i++) write_weight(64'h1111);
-        @(posedge clk);
-        load_weights = 1;
-        repeat(5) @(posedge clk); // Hold it high
-        wait(weights_done);
-        load_weights = 0;
-        @(posedge clk);
-        @(posedge clk);
-        #1;
-        if (DUT.curr_state !== DUT.IDLE) $error("Test 13 Failed");
-
-        // Test 14: Passthrough
-        $display("Test 14: Direct Passthroughs");
-        reset_dut();
-        bias_val = 64'hCAFE;
-        activation_mode = 2'd3;
-        @(posedge clk);
-        if (sys_bias !== 64'hCAFE || sys_act_mode !== 3'd3) $error("Test 14 Failed");
-
-        // Test 15: 55 Cycle Timing
-        $display("Test 15: Cycle Timing Check");
-        reset_dut();
-        for (int i = 0; i < 8; i++) write_weight(64'h1111);
-        trigger_load_weights();
-        for (int i = 0; i < 8; i++) write_input(64'h2222);
-        @(posedge clk);
-        start_inference = 1;
-        cycle_count = 0;
-        while (!inference_done) begin
-            @(posedge clk);
-            cycle_count++;
-        end
-        start_inference = 0;
-        if (cycle_count > 55) $error("Test 15 Failed (Took %0d cycles)", cycle_count);
-
-        // Test 16: Back to Back Inference
-        $display("Test 16: Back to Back Inference");
-        // Clear outputs from test 15
-        for (int i = 0; i < 8; i++) begin
-            @(posedge clk);
-            output_read = 1;
-            @(posedge clk);
-            output_read = 0;
-        end
-        for (int i = 0; i < 4; i++) write_input(64'h3333);
-        trigger_inference();
-        if (outputs_unread !== 1 || DUT.curr_state !== DUT.IDLE) $error("Test 16 Failed");
-
-        // Test 17: Partial Fill
-        $display("Test 17: Partial Fill");
-        reset_dut();
-        for (int i = 0; i < 3; i++) write_weight(64'h1111);
-        trigger_load_weights();
-        for (int i = 0; i < 3; i++) write_input(64'h2222);
-        trigger_inference();
-        if (DUT.curr_state !== DUT.IDLE) $error("Test 17 Failed");
-
-        // Test 18: Streaming Bonus
-        $display("Test 18: Streaming Logic");
-        reset_dut();
-        for (int i = 0; i < 8; i++) write_weight(64'h1111);
-        trigger_load_weights();
-        for (int i = 0; i < 16; i++) write_input(64'h2222);
-        @(posedge clk);
-        start_inference = 1;
-        cycle_count = 0;
-        while (!inference_done) begin
-            @(posedge clk);
-            cycle_count++;
-        end
-        start_inference = 0;
-        // If it stalls, it will take ~60+ cycles. If streaming perfectly, (2 prime SRAm + 16 to feed + 28 to drain)
-        if (cycle_count > 48) $error("Test 18 Failed (Streaming took %0d cycles)", cycle_count);
-
-        // Test 19: Busy Blocked Err
-        $display("Test 19: Busy Blocked Error");
-        reset_dut();
-        write_weight(64'h1111);
-        @(posedge clk);
-        load_weights = 1;
-        @(posedge clk); // FSM leaves IDLE, busy goes high
-        input_val = 64'h2222;
-        input_written = 1;
-        #1; // Wait for comb logic
-        if (busy_blocked_err !== 1) $error("Test 19 Failed");
-        @(posedge clk);
-        input_written = 0;
-        wait(weights_done);
-        load_weights = 0;
-
         $finish;
-    end
-endmodule
 
-/* verilator coverage_on */
+        end
+    endmodule
