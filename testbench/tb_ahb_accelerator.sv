@@ -532,119 +532,6 @@ module tb_ahb_accelerator();
 		reset_model();
 		reset_dut();
 
-		// Always put data LSB-aligned. The model will automagically move bytes to their proper position.
-
-		// write weights (addr size  wdata)
-		enqueue_write(10'h00, 2'd3, weights_col1_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col2_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col3_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-		enqueue_write(10'h00, 2'd3, weights_col8_vector);
-		execute_transactions(1);
-		finish_transactions();
-		repeat(10) @(negedge clk);
-
-		// send load weights signal (addr size wdata)
-		enqueue_write(10'h22, 2'd0, 64'b10);
-		execute_transactions(1);
-		finish_transactions();
-
-		poll_until(10'h23, 2'd0, 64'b0);
-
-
-		for (i = 0; i < 8; i++) begin
-			// write inputs (addr size  wdata)
-			enqueue_write(10'h08, 2'd3, inputs_col_vector);
-			execute_transactions(1);
-			finish_transactions();
-			repeat(10) @(negedge clk);
-		end
-
-		// write biases (addr size  wdata)
-		enqueue_write(10'h10, 2'd3, bias_vector);
-		execute_transactions(1);
-		finish_transactions();
-
-		// write activation control (addr size wdata)
-		enqueue_write(10'h24, 2'd0, 64'b0); // ReLU
-		execute_transactions(1);
-		finish_transactions();
-
-		// send start inference signal (addr size wdata)
-		enqueue_write(10'h22, 2'd0, 64'b1);
-		execute_transactions(1);
-		finish_transactions();
-
-
-
-		for (i = 0; i < 10; i++) begin
-			@(negedge clk);
-		end
-
-		//check inference started (addr size exp_read)
-		enqueue_read(10'h23, 2'd0, 64'b10);
-
-		execute_transactions(1);
-		finish_transactions();
-
-		for (i = 0; i < 50; i++) begin
-			@(negedge clk);
-		end
-
-		//wait until inference done (addr size data)
-		poll_until_byte(10'h23, 2'd0, 8'h01); // inference done bit
-
-		//check outputs (addr size exp_read)
-		enqueue_read(10'h18, 2'd3, output_col1_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col2_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col3_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col4to7_vector);
-		execute_transactions(1);
-		finish_transactions();
-		enqueue_read(10'h18, 2'd3, output_col8_vector);
-		execute_transactions(1);
-		finish_transactions();
-		
-
 		// test 1
 		test_num = 1;
 		$display("\nTEST %0d: 8 vectors basic", test_num);
@@ -692,6 +579,11 @@ module tb_ahb_accelerator();
 		if (read_data != 64'h4848484848484848)
 			all_pass = 1'b0;
 
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
+
 		test_num = 2;
 		$display("\nTEST %0d: error register tests", test_num);
 
@@ -726,8 +618,13 @@ module tb_ahb_accelerator();
 		ahb_write_raw_err(10'h11, 64'hCAFE, 3'd1);
 
 		ahb_read64(10'h10, read_data);
-		if (read_data != 6'h3838383838383838)
+		if (read_data != 64'h3838383838383838)
 			all_pass = 1'b0;
+
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
 
 		test_num = 3;
 		$display("\nTEST %0d: AHB burst tests", test_num);
@@ -751,7 +648,11 @@ module tb_ahb_accelerator();
 
 		enqueue_read(10'h10, 2'd3, 64'h00000000DDCCBBAA);
 		execute_transactions(1); finish_transactions();
-		
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
+
 		//burst: INCR write to bias, variable length
 		$write("VARIABLE LENGTH INCR WRITES\n");
 		enqueue_write(10'h10, 2'd3, 64'h0);
@@ -766,6 +667,11 @@ module tb_ahb_accelerator();
 		
 		enqueue_read(10'h10, 2'd3, 64'h0000000000332211);
 		execute_transactions(1); finish_transactions();
+
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
 
 		//burst: WRAP4 write
 		$write("WRAP4 WRITE TO BIAS\n");
@@ -782,6 +688,11 @@ module tb_ahb_accelerator();
 
 		enqueue_read(10'h10, 2'd3, 64'h0807060502010403);
 		execute_transactions(1); finish_transactions();
+
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
 
 		//burst: INCR8 write
 		$write("INCR8 WRITE TO BIAS\n");
@@ -802,6 +713,12 @@ module tb_ahb_accelerator();
 		
 		enqueue_read(10'h10, 2'd3, 64'h1716151413121110);
 		execute_transactions(1); finish_transactions();
+
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail");  fail_count++; end
+
 
 		test_num = 4;
 		$display("\ntest %0d: load 8 weights", test_num);
@@ -885,56 +802,275 @@ module tb_ahb_accelerator();
 		reset_dut();
 		write_identity_weights();
 		load_weights();
+
 		ahb_write64(10'h10, 64'h0);
-		ahb_write8 (10'h24, 8'h02);
-		for (i = 0; i < 8; i++)
-			ahb_write64(10'h08, {8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38,8'h38});
+		ahb_write8(10'h24, 8'h02);
+
+		for (i=0; i<8; i++)
+			ahb_write64(10'h08, 64'h3838383838383838);
+
 		@(negedge clk);
-		begin : timing_block
-			logic [63:0] d[];
-			d = new[1]; d[0] = {56'd0, 8'h01};
-			BFM.enqueue_transaction(1'b1, 1'b1, 10'h22, d, 1'b0, 3'd0, 3'd0, 1'b0);
-			BFM.run_transactions(1);
-			BFM.wait_done();
-		end
+
+		ahb_write8(10'h22, 8'h01);
+
 		begin
 			integer timeout;
 			timeout = 0;
 			while (DUT.ctrl.start_inference != 1'b1) begin
 				@(posedge clk);
 				timeout++;
-				if (timeout > 1000) begin
-					$error("TIMEOUT waiting for start_inference");
+				if (timeout > 100) begin
+					$error("timeout waiting for start_inference");
 					break;
 				end
 			end
 		end
+
 		@(posedge clk);
 		@(posedge clk);
+
 		cycle_count = 0;
 		while (!DUT.ctrl.inference_done) begin
 			@(posedge clk);
 			cycle_count++;
-			if (cycle_count > 300) begin $error("inference never completed"); break; end
+			if (cycle_count > 300) begin
+				$error("inference never completed");
+				break;
+			end
 		end
-		$display("Inference latency = %0d cycles", cycle_count);
+
+		$display("inference latency = %0d cycles", cycle_count);
+
 		if (cycle_count <= 55) begin
-			$display("pass"); pass_count++; end
-		else begin
-			$error("fail: exceeded 55 cycle budget"); fail_count++; end
-
-
-
-		if (all_pass) begin 
-			$display("PASS");
+			$display("pass");
 			pass_count++;
-		end
-		else begin
-			$error("FAIL"); 
+		end else begin
+			$error("fail: over 55 cycles");
 			fail_count++;
 		end
 
+		test_num = 7;
+		$display("\ntest %0d: back-to-back inference", test_num);
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8 (10'h24, 8'h02);
 
+		ahb_write64(10'h08, 64'h3838383838383838);
+		ahb_write8(10'h22, 8'h01);
+		poll_done();
+
+		//read first output to avoid overrun error
+		ahb_read64(10'h18, read_data);
+		
+		ahb_write64(10'h08, 64'h4040404040404040);
+		ahb_write8(10'h22, 8'h01);
+		poll_done();
+
+		ahb_read64(10'h18, read_data);
+
+		if (read_data == 64'h4040404040404040) begin
+			$display("pass"); pass_count++;
+		end else begin
+			$error("fail"); fail_count++;
+		end
+
+		test_num = 8;
+		$display("\ntest %0d: weight reload", test_num);
+		reset_dut();
+
+		for (i = 0; i < 8; i++)
+			ahb_write64(10'h00,64'h4040404040404040);
+
+		load_weights();
+		
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8(10'h24, 8'h02);
+
+		ahb_write64(10'h08, 64'h3838383838383838);
+		ahb_write8(10'h22, 8'h01);
+		poll_done();
+
+		ahb_read64(10'h18, read_data);
+
+		if (read_data == 64'h5858585858585858) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail"); fail_count++; end
+
+		test_num = 9;
+		$display("\ntest %0d: status register", test_num);
+
+		reset_dut();
+		all_pass = 1'b1;
+
+		write_identity_weights();
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8 (10'h24, 8'h02);
+
+		for (i = 0; i < 8; i++)
+			ahb_write64(10'h08, 64'h3838383838383838);
+		
+		ahb_write8(10'h22, 8'h01);
+
+		ahb_read8(10'h23, status_byte);
+		if (status_byte[1] != 1'b1)
+			all_pass = 1'b0;
+
+		poll_done();
+
+		ahb_read8(10'h23, status_byte);
+		if (status_byte[0] != 1'b1)
+			all_pass = 1'b0;
+		
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail"); fail_count++; end
+		
+		test_num = 10;
+		$display("\ntest %0d:overrun error", test_num);
+
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8 (10'h24, 8'h02);
+
+		ahb_write64(10'h08, 64'h3838383838383838);
+		ahb_write8(10'h22, 8'h01);
+		poll_done();
+
+		ahb_write64(10'h08, 64'h3838383838383838);
+		ahb_write8(10'h22, 8'h01);
+
+		@(posedge clk);
+
+		ahb_read64(10'h20, read_data);
+
+		if (read_data[1]) begin
+			$display("pass"); pass_count++;
+		end else begin
+			$error("fail"); fail_count++;
+		end
+		
+		test_num = 11;
+		$display("\ntest %0d:NaN error", test_num);
+
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8(10'h24, 8'h02);
+
+		ahb_write64(10'h08, 64'h7979797979797979);
+		ahb_write8(10'h22, 8'h01);
+
+		poll_done();
+
+		ahb_read8(10'h21, status_byte);
+		ahb_read64(10'h18, read_data);
+
+		$display("infnan reg = %h, output = %h", status_byte, read_data);
+
+		if (status_byte[0] == 1'b1) begin
+			$display("pass");
+			pass_count++;
+		end else begin
+			$error("fail: nan flag not set");
+			fail_count++;
+		end
+
+		test_num = 12;
+		$display("\ntest %0d:Inf error", test_num);
+
+		reset_dut();
+		
+		for (i=0; i<8; i++)
+			ahb_write64(10'h00, 64'h7777777777777777);
+
+		load_weights();
+
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8(10'h24, 8'h02);
+
+		ahb_write64(10'h08, 64'h7777777777777777);
+		ahb_write8(10'h22, 8'h01);
+
+		poll_done();
+
+		ahb_read8(10'h21, status_byte);
+		ahb_read64(10'h18, read_data);
+
+		$display("infnan reg = %h, output = %h", status_byte, read_data);
+
+		if (status_byte[1] == 1'b1) begin
+			$display("pass");
+			pass_count++;
+		end else begin
+			$error("fail: inf flag not set");
+			fail_count++;
+		end
+		
+		test_num = 13;
+		$display("\ntest %0d:RAW Hazard", test_num);
+
+		reset_dut();
+		all_pass = 1'b1;
+
+		ahb_write64(10'h10, 64'hCAFE1234CAFE1234);
+		ahb_write64(10'h10, 64'hDECAFBADDECAFBED);
+		ahb_read64(10'h10, read_data);
+
+		$display("bias after back-to-back writes = %h", read_data);
+
+		if (read_data != 64'hDECAFBADDECAFBED)
+			all_pass = 1'b0;
+		
+		//byte write then 64-bit read
+		ahb_write64(10'h10, 64'h0102030405060708);
+		@(posedge clk);
+		ahb_write8(10'h10, 8'hAA);
+		ahb_read64(10'h10, read_data);
+
+		$display("bias after byte write = %h", read_data);
+
+		if (read_data != 64'h01020304050607AA)
+			all_pass = 1'b0;
+
+		if (all_pass) begin
+			$display("pass"); pass_count++; end
+		else begin
+			$error("fail"); fail_count++; end
+
+		test_num = 14;
+		$display("\ntest %0d: busy_blocked", test_num);
+
+		reset_dut();
+		write_identity_weights();
+		load_weights();
+
+		ahb_write64(10'h10, 64'h0);
+		ahb_write8(10'h24, 8'h02);
+
+		ahb_write64(10'h08, 64'h3838383838383838);
+		ahb_write8(10'h22, 8'h01);
+
+		ahb_write_raw_err(10'h08, 64'hCAFECAFECAFECAFE, 3'd3);
+		ahb_read64(10'h20, read_data);
+
+		if (read_data[3] == 1'b1) begin
+			$display("pass");
+			pass_count++;
+		end else begin
+			$error("fail: busy_blocked bit not set");
+			fail_count++;
+		end
+
+		poll_done();
 
 		$finish;
 	end
