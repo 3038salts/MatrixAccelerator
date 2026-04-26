@@ -208,6 +208,23 @@ module tb_controller ();
         if (cycle_count > 55) $error("Test 10 Failed (Took %0d cycles)", cycle_count);
 
 
+        // Test 11: Streaming Bonus
+        $display("Test 11: Streaming");
+        reset_dut();
+        for (i = 0; i < 8; i++) write_weight(64'h1111);
+        trigger_load_weights();
+        for (i = 0; i < 16; i++) write_input(64'h2222);
+        @(posedge clk);
+        start_inference = 1;
+        cycle_count = 0;
+        while (!inference_done) begin
+            @(posedge clk);
+            cycle_count++;
+        end
+        start_inference = 0;
+        // it should take about 65 cycles
+        if (cycle_count > 48) $error("Test 11 Failed (Streaming took %0d cycles)", cycle_count);
+
         $finish;
 
         end
